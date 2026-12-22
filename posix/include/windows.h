@@ -368,6 +368,7 @@ BOOL    ScreenToClient(HWND window, POINT *point);
 int     ShowCursor(BOOL show);
 BOOL    SetRect(RECT *rect, int left, int top, int right, int bottom);
 BOOL    AdjustWindowRect(RECT *rect, DWORD style, BOOL menu);
+#define MulDiv(a, b, c) ((int)(((long long)(a) * (b) + (c) / 2) / (c)))        /* not for negative numbers */
 BOOL    SystemParametersInfoA(UINT action, UINT param, void *out, UINT ini);
 HICON   LoadIconA(HINSTANCE instance, LPCSTR name);
 HCURSOR LoadCursorA(HINSTANCE instance, LPCSTR name);

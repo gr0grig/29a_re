@@ -26,6 +26,8 @@ HIMAGELIST ImageList_Create(int w, int h, UINT flags, int count, int grow)
     return list;
 }
 
+void ImageList_Destroy(HIMAGELIST list) { free(list); }
+
 int ImageList_ReplaceIcon(HIMAGELIST list, int index, HICON icon)
 {
     if (index < 0)
@@ -41,8 +43,6 @@ int ImageList_ReplaceIcon(HIMAGELIST list, int index, HICON icon)
 /* tree view                                                                 */
 /* ------------------------------------------------------------------------ */
 
-#define ROW 16
-
 struct TreeItem {
     struct TreeItem *parent, *child, *next;
     char *text;
@@ -54,7 +54,8 @@ struct TreeItem {
 typedef struct Tree {
     struct TreeItem root, *caret, *hot;
     HIMAGELIST images;
-    int indent;
+    int indent, size;                           /* size: of the images and of a row */
+    FontObject *font[2];                        /* NULL: font_ui() */
     COLORREF back, ink, line;
 } Tree;
 
@@ -97,12 +98,32 @@ static int tree_image_x(const Tree *t, HTREEITEM i)
     return x + t->indent;                       /* TVS_LINESATROOT */
 }
 
-static FontObject *tree_font(HTREEITEM i) { return font_ui((i->state & TVIS_BOLD) != 0); }
+static FontObject *tree_font(const Tree *t, HTREEITEM i)
+{
+    int bold = (i->state & TVIS_BOLD) != 0;
+
+    return t->font[bold] != NULL ? t->font[bold] : font_ui(bold);
+}
+
+/* The rows and the letters grow with the images (16: as in the originals); see win32/ui_scale.h. */
+static void tree_scale(Tree *t, int size)
+{
+    int i;
+
+    if (size == t->size)
+        return;
+    t->size = size;
+    for (i = 0; i < 2; i++) {
+        if (t->font[i] != NULL)
+            font_close(t->font[i]);
+        t->font[i] = size == 16 ? NULL : font_open("Tahoma", -(11 * size + 8) / 16, i ? 700 : 400);
+    }
+}
 
 static void tree_changed(HWND w)
 {
     Tree *t = w->data;
-    int rows = tree_rows(t), page = MAX(w->h / ROW, 1);
+    int rows = tree_rows(t), page = MAX(w->h / t->size, 1);
 
     scroll_set(w, !(w->style & TVS_NOSCROLL) && rows > page, w->bar.pos, page, rows);
     InvalidateRect(w, NULL, TRUE);
@@ -174,7 +195,7 @@ static HTREEITEM tree_hit(HWND w, int x, int y, UINT *flags)
 {
     Tree *t = w->data;
     HTREEITEM i;
-    int row = y / ROW + w->bar.pos, ix;
+    int row = y / t->size + w->bar.pos, ix;
 
     *flags = 1;                                 /* TVHT_NOWHERE */
     if (y < 0 || x < 0)
@@ -184,8 +205,8 @@ static HTREEITEM tree_hit(HWND w, int x, int y, UINT *flags)
     if (i == NULL)
         return NULL;
     ix = tree_image_x(t, i);
-    *flags = x < ix ? 8 : x < ix + 18 ? TVHT_ONITEMICON :
-             x < ix + 22 + font_width(tree_font(i), i->text, (int)strlen(i->text)) ? TVHT_ONITEMLABEL : 0x20;
+    *flags = x < ix ? 8 : x < ix + t->size + 2 ? TVHT_ONITEMICON :
+             x < ix + t->size + 6 + font_width(tree_font(t, i), i->text, (int)strlen(i->text)) ? TVHT_ONITEMLABEL : 0x20;
     return i;
 }
 
@@ -236,7 +257,7 @@ static void tree_key(HWND w, int key)
             tree_select(w, t->root.child);
         return;
     }
-    steps = key == VK_PRIOR || key == VK_NEXT ? MAX(w->h / ROW - 1, 1) : 1;
+    steps = key == VK_PRIOR || key == VK_NEXT ? MAX(w->h / t->size - 1, 1) : 1;
     switch (key) {
     case VK_RETURN: notify(w, NM_RETURN, &header); break;
     case VK_HOME:   tree_select(w, t->root.child); break;
@@ -286,37 +307,37 @@ static void tree_paint(HWND w, HDC dc)
     dc_fill(dc, 0, 0, w->w, w->h, t->back);
     SetBkMode(dc, TRANSPARENT);
     for (i = t->root.child; i != NULL; i = tree_next(t, i), row++) {
-        y = (row - w->bar.pos) * ROW;
-        if (y <= -ROW || y >= w->h)
+        y = (row - w->bar.pos) * t->size;
+        if (y <= -t->size || y >= w->h)
             continue;
         x = tree_image_x(t, i);
-        mid = y + ROW / 2;
+        mid = y + t->size / 2;
         if (w->style & TVS_HASLINES) {
-            px = x - t->indent + 8;
+            px = x - t->indent + t->size / 2;
             dc_dots(dc, px, mid, x - 2, mid, t->line);
             if (i != t->root.child)
                 dc_dots(dc, px, y, px, mid, t->line);
             if (i->next != NULL)
-                dc_dots(dc, px, mid, px, y + ROW - 1, t->line);
+                dc_dots(dc, px, mid, px, y + t->size - 1, t->line);
             for (p = i->parent; p != &t->root; p = p->parent)
                 if (p->next != NULL) {
-                    px = tree_image_x(t, p) - t->indent + 8;
-                    dc_dots(dc, px, y, px, y + ROW - 1, t->line);
+                    px = tree_image_x(t, p) - t->indent + t->size / 2;
+                    dc_dots(dc, px, y, px, y + t->size - 1, t->line);
                 }
         }
         if (t->images != NULL && i->image < t->images->count)
-            dc_icon(dc, x, y, 16, t->images->icon[i->image]);
-        x += 18;
-        width = font_width(tree_font(i), i->text, (int)strlen(i->text));
-        SelectObject(dc, tree_font(i));
+            dc_icon(dc, x, y, t->size, t->images->icon[i->image]);
+        x += t->size + 2;
+        width = font_width(tree_font(t, i), i->text, (int)strlen(i->text));
+        SelectObject(dc, tree_font(t, i));
         SetTextColor(dc, t->ink);
         if (i == t->caret && focus_window() == w) {
-            dc_fill(dc, x, y, x + width + 4, y + ROW, COLOR_SELECTION);
+            dc_fill(dc, x, y, x + width + 4, y + t->size, COLOR_SELECTION);
             SetTextColor(dc, RGB(255, 255, 255));
         }
         TextOutA(dc, x + 2, y + 1, i->text, (int)strlen(i->text));
         if (i == t->hot && (w->style & TVS_TRACKSELECT))
-            dc_fill(dc, x + 2, y + 1 + tree_font(i)->underline, x + 2 + width, y + 2 + tree_font(i)->underline, t->ink);
+            dc_fill(dc, x + 2, y + 1 + tree_font(t, i)->underline, x + 2 + width, y + 2 + tree_font(t, i)->underline, t->ink);
     }
 }
 
@@ -342,11 +363,13 @@ static LRESULT tree_proc(HWND w, UINT msg, WPARAM wparam, LPARAM lparam)
     case WM_CREATE:
         t = w->data = calloc(1, sizeof *t);
         t->indent = 19;
+        t->size = 16;
         t->back = RGB(255, 255, 255);
         t->line = COLOR_SHADOW;
         return 0;
     case WM_DESTROY:
         tree_free(t->root.child);
+        tree_scale(t, 16);
         free(t);
         w->data = NULL;
         return 0;
@@ -417,6 +440,10 @@ static LRESULT tree_proc(HWND w, UINT msg, WPARAM wparam, LPARAM lparam)
     case TVM_SETIMAGELIST:
         if (wparam == TVSIL_NORMAL)             /* no item has a state image */
             t->images = (HIMAGELIST)lparam;
+        if (wparam == TVSIL_NORMAL && t->images != NULL) {
+            tree_scale(t, t->images->size);
+            tree_changed(w);
+        }
         return 0;
     case TVM_SETBKCOLOR:   t->back = (COLORREF)lparam; return 0;
     case TVM_SETTEXTCOLOR: t->ink = (COLORREF)lparam; return 0;
@@ -466,6 +493,8 @@ typedef struct Edit {
     FontObject *font;
     COLORREF back, ink;
     int tab, detect, width;
+    char face[32];
+    int points, zoom, tab_units;                /* points: in 1/20; zoom: in percent, 0 = 100 */
     DWORD events;
     int anchor, caret, selecting;               /* selected text */
 } Edit;
@@ -475,6 +504,20 @@ typedef struct Edit {
 static int advance(const Edit *e, int x, unsigned char c)
 {
     return c == '\t' ? (x / e->tab + 1) * e->tab : x + e->font->glyph[c].advance;
+}
+
+static void edit_font(Edit *e)
+{
+    FontObject *old = e->font;
+    int zoom = e->zoom ? e->zoom : 100;
+
+    e->font = font_open(e->face, -(e->points * 96 * zoom / 144000), 400);
+    if (old != NULL)
+        font_close(old);
+    if (e->tab_units != 0)                      /* a quarter of a character per unit */
+        e->tab = MAX(e->tab_units * e->font->average / 4, 1);
+    else
+        e->tab = 48 * zoom / 100;
 }
 
 /* Breaks the text into lines of the window's width */
@@ -753,17 +796,27 @@ static LRESULT rich_proc(HWND w, UINT msg, WPARAM wparam, LPARAM lparam)
     case EM_SETBKGNDCOLOR: e->back = (COLORREF)lparam; return 0;
     case EM_SETEVENTMASK:  e->events = (DWORD)lparam; return 0;
     case EM_AUTOURLDETECT: e->detect = (int)wparam; return 0;
-    case EM_SETTABSTOPS:                        /* a quarter of a character per unit */
-        e->tab = MAX((int)*(const UINT *)lparam * e->font->average / 4, 1);
+    case EM_SETTABSTOPS:
+        e->tab_units = (int)*(const UINT *)lparam;
+        edit_font(e);
         edit_layout(w, 1);
         return TRUE;
     case EM_SETCHARFORMAT: {
         const CHARFORMATA *f = (const CHARFORMATA *)lparam;
-        e->font = font_open(f->szFaceName, -(int)(f->yHeight * 96 / 1440), 400);
+        snprintf(e->face, sizeof e->face, "%s", f->szFaceName);
+        e->points = (int)f->yHeight;
+        edit_font(e);
         e->ink = f->crTextColor;
         edit_layout(w, 1);
         return 1;
     }
+    case EM_SETZOOM:
+        e->zoom = lparam != 0 ? (int)(wparam * 100 / lparam) : 0;
+        if (e->font != NULL) {
+            edit_font(e);
+            edit_layout(w, 1);
+        }
+        return TRUE;
     case EM_STREAMIN: {
         EDITSTREAM *s = (EDITSTREAM *)lparam;
         char *text = NULL;

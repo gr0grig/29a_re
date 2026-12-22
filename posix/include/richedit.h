@@ -13,6 +13,7 @@
 #define EM_SETTEXTMODE     (WM_USER + 89)
 #define EM_AUTOURLDETECT   (WM_USER + 91)
 #define EM_SETSCROLLPOS    (WM_USER + 222)
+#define EM_SETZOOM         (WM_USER + 225)
 #define ECOOP_OR 2
 #define ECO_AUTOWORDSELECTION 1
 #define ECO_AUTOVSCROLL 0x40

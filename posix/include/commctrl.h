@@ -8,6 +8,7 @@ typedef struct TreeItem  *HTREEITEM;
 #define ILC_MASK 1
 #define CLR_NONE 0xFFFFFFFFu
 HIMAGELIST ImageList_Create(int w, int h, UINT flags, int count, int grow);
+void       ImageList_Destroy(HIMAGELIST list);
 int        ImageList_ReplaceIcon(HIMAGELIST list, int index, HICON icon);
 #define    ImageList_SetBkColor(list, color) ((void)(list))
 
@@ -24,6 +25,7 @@ int        ImageList_ReplaceIcon(HIMAGELIST list, int index, HICON icon);
 #define TVM_INSERTITEMA    0x1100
 #define TVM_EXPAND         0x1102
 #define TVM_SETINDENT      0x1107
+#define TVM_GETIMAGELIST   0x1108
 #define TVM_SETIMAGELIST   0x1109
 #define TVM_GETNEXTITEM    0x110A
 #define TVM_SELECTITEM     0x110B
