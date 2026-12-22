@@ -26,9 +26,20 @@ const errors = [];
 
 function show(message) { text.textContent = message; text.style.display = message ? 'flex' : 'none'; }
 
+const NO_SERVER = 'The files of the program cannot be read.\n\n' +
+    'These pages need a web server that keeps running: start serve.cmd (Windows) or "make serve" (Linux)\n' +
+    'and open http://localhost:8029/';
+
+/* Has the server gone, or was the page opened from the disk? */
+async function explain(code) {
+    let reachable = false;
+    try { reachable = location.protocol !== 'file:' && (await fetch('run.html', { cache: 'no-store' })).ok; } catch (e) { }
+    show(reachable ? errors.slice(-10).join('\n') + '\n\nThe program ended with an error (' + code + ').' : NO_SERVER);
+}
+
 function finished(code) {
     if (nested) window.parent.postMessage({ exit: code }, location.origin);
-    else if (code) show(errors.slice(-10).join('\n') + '\n\nThe program ended with an error (' + code + ').');
+    else if (code) explain(code);
     else location.href = 'index.html';
 }
 
@@ -93,7 +104,9 @@ function start() {
     document.body.appendChild(script);
 }
 
-if (nested || navigator.webdriver) {
+if (location.protocol === 'file:') {
+    show(NO_SERVER);
+} else if (nested || navigator.webdriver) {
     start();
 } else {                                        /* no sound without a click */
     document.title = '29A - ' + program;

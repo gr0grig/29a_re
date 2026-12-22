@@ -17,8 +17,11 @@ dd { margin: 0 0 0 2em; }
 <h1>29A</h1>
 <p>The shells of the magazine, rebuilt from the restored sources. Alt+Enter: full screen, Esc: back.
 F10 is the system menu of the issues 5 to 8.</p>
+<p id="disk" hidden>This page was opened from the disk, so the programs cannot start. Run serve.cmd (Windows) or
+"make serve" (Linux) and open <a href="http://localhost:8029/">http://localhost:8029/</a>.</p>
 <dl id="list"></dl>
 <script>
+document.getElementById('disk').hidden = location.protocol !== 'file:';
 const issues = [
     ['Issue 1', '29a-1', '29A1', ['intro', 'viewer', 'saver']],
     ['Issue 2', '29a-2', '29A2', ['intro', 'viewer&N Y', 'saver', 'gate_game', 'payload_dementia', 'payload_ssr',
