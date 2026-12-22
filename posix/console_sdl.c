@@ -123,6 +123,12 @@ BOOL console_read(INPUT_RECORD *input, DWORD timeout)
                 break;
             key_record(input, 0, 0, e.ch);
             return TRUE;
+        case PE_PASTE:                          /* the password "29A 2000" wants the digits of the number pad */
+            if (e.ch > 255)
+                break;
+            key_record(input, e.ch >= '0' && e.ch <= '9' ? VK_NUMPAD0 + e.ch - '0' : e.ch >= 'a' && e.ch <= 'z' ? e.ch - 32 :
+                              e.ch == ' ' || (e.ch >= 'A' && e.ch <= 'Z') ? e.ch : 0, 0, e.ch);
+            return TRUE;
         case PE_KEY:
             if (!e.down)
                 break;

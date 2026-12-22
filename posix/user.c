@@ -499,6 +499,11 @@ static void gather(void)
             if (e.ch < 256)
                 post(key_target(), WM_CHAR, e.ch, 1);
             break;
+        case PE_PASTE:                          /* not where letters are commands */
+            t = key_target();
+            if (alive(t) && strcasecmp(t->cls->name, "EDIT") == 0 && e.ch < 256)
+                post(t, WM_CHAR, e.ch, 1);
+            break;
         case PE_MOUSE:
             mouse_event(&e);
             break;

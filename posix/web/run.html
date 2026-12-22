@@ -102,6 +102,17 @@ addEventListener('keydown', (event) => {        /* does the number pad write dig
         Module.numLock = event.key.length === 1;
 }, true);
 
+/* The browser gives away the clipboard only in a "paste" event, and SDL would prevent that. */
+addEventListener('keydown', (event) => {
+    if ((event.code === 'KeyV' && (event.ctrlKey || event.metaKey) && !event.altKey) ||
+        (event.code === 'Insert' && event.shiftKey)) event.stopImmediatePropagation();
+}, true);
+addEventListener('paste', (event) => {
+    event.preventDefault();
+    const line = event.clipboardData.getData('text').trim().split(/[\r\n]/)[0];
+    Module.pasted = Array.from(line.slice(0, 100), (c) => c.codePointAt(0));
+});
+
 async function start() {
     if (!/^[\w-]+\/[\w-]+$/.test(path)) return show('Which program?');
     show('Loading...');

@@ -119,7 +119,7 @@ static void put_key(const SDL_KeyboardEvent *k)
     }
 }
 
-static void put_text(const char *s)             /* UTF-8 */
+static void put_text(const char *s, int type)   /* UTF-8; PE_CHAR or PE_PASTE */
 {
     const unsigned char *p = (const unsigned char *)s;
     int c, more;
@@ -131,7 +131,9 @@ static void put_text(const char *s)             /* UTF-8 */
             c &= 0x3F >> more;
         while (more-- > 0 && *p)
             c = c << 6 | (*p++ & 0x3F);
-        put(PE_CHAR)->ch = c;
+        if (type == PE_PASTE && c < ' ')         /* one line */
+            break;
+        put(type)->ch = c;
     }
 }
 
@@ -167,10 +169,31 @@ static void redraw(void)
     SDL_RenderPresent(renderer);
 }
 
+#ifdef __EMSCRIPTEN__
+/* SDL cannot use the clipboard of a browser.  web/run.html collects pasted text. */
+EM_JS(int, web_pasted, (void), { return Module.pasted && Module.pasted.length ? Module.pasted.shift() : 0; });
+EM_JS(void, web_copy, (const char *text), {
+    navigator.clipboard?.writeText(UTF8ToString(text)).catch((error) => console.warn(String(error)));
+});
+#else
+static int is_paste(const SDL_KeyboardEvent *k)
+{
+    SDL_Keymod m = SDL_GetModState();
+
+    return (k->keysym.scancode == SDL_SCANCODE_V && (m & KMOD_CTRL) && !(m & KMOD_ALT)) ||
+           (k->keysym.scancode == SDL_SCANCODE_INSERT && (m & KMOD_SHIFT));
+}
+#endif
+
 static void fetch(void)
 {
     SDL_Event s;
     int b;
+
+#ifdef __EMSCRIPTEN__
+    while (count < QUEUE / 2 && (b = web_pasted()) != 0)
+        put(PE_PASTE)->ch = b;
+#endif
 
     while (SDL_PollEvent(&s)) {
         switch (s.type) {
@@ -179,10 +202,19 @@ static void fetch(void)
             break;
         case SDL_KEYDOWN:
         case SDL_KEYUP:
+#ifndef __EMSCRIPTEN__
+            if (is_paste(&s.key)) {
+                char *text = s.type == SDL_KEYDOWN && !s.key.repeat ? SDL_GetClipboardText() : NULL;
+                if (text != NULL)
+                    put_text(text, PE_PASTE);
+                SDL_free(text);
+                break;
+            }
+#endif
             put_key(&s.key);
             break;
         case SDL_TEXTINPUT:
-            put_text(s.text.text);
+            put_text(s.text.text, PE_CHAR);
             break;
         case SDL_MOUSEMOTION:
             put_mouse(s.motion.x, s.motion.y, 0, held);
@@ -293,7 +325,14 @@ void plat_full_screen(void)
                                         : SDL_WINDOW_FULLSCREEN_DESKTOP);
 }
 
-void plat_copy(const char *text)        { SDL_SetClipboardText(text); }
+void plat_copy(const char *text)
+{
+#ifdef __EMSCRIPTEN__
+    web_copy(text);
+#else
+    SDL_SetClipboardText(text);
+#endif
+}
 
 void plat_cursor(int visible)           { SDL_ShowCursor(visible ? SDL_ENABLE : SDL_DISABLE); }
 
@@ -332,7 +371,7 @@ double plat_now(void)
 
 #ifdef PLAT_TEST
 /* For automatic tests: PLAT_SCRIPT="w500 k1c s/tmp/a.ppm c100,50 q".  w = wait (ms), k = press a key (scan code in
- * hex, 1xx = with the E0 prefix), t = type a text, c / r / d / C = left, right, double click,
+ * hex, 1xx = with the E0 prefix), t / p = type / paste a text, c / r / d / C = left, right, double click,
  * click with Ctrl, n = Num Lock on, s = picture, q = quit. */
 static void click(int x, int y, int button)
 {
@@ -383,7 +422,7 @@ static void run_script(void)
             }
         break;
     case 't':
-        put_text(word + 1);
+        put_text(word + 1, PE_CHAR);
         break;
     case 'C':                                   /* click with the Ctrl key */
         SDL_SetModState(KMOD_LCTRL);
@@ -393,6 +432,9 @@ static void run_script(void)
         break;
     case 'n':                                   /* Num Lock on */
         SDL_SetModState(KMOD_NUM);
+        break;
+    case 'p':                                   /* paste a text */
+        put_text(word + 1, PE_PASTE);
         break;
     case 'c':
     case 'r':

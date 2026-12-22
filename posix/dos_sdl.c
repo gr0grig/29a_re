@@ -51,6 +51,57 @@ static void show(void)
     plat_present((const uint32_t *)picture, w, h, 1);
 }
 
+/* Pasted text becomes key presses of an American keyboard, slow enough for programs that watch the keys themselves. */
+static char pasted[128];
+static int  paste_length, paste_at, paste_down; /* paste_down: key that is pressed now */
+static double paste_next;
+
+static void paste_key(void)
+{
+    static const char *const rows[2][4] = {
+        { "1234567890-=", "qwertyuiop[]", "asdfghjkl;'`", "\\zxcvbnm,./" },
+        { "!@#$%^&*()_+", "QWERTYUIOP{}", "ASDFGHJKL:\"~", "|ZXCVBNM<>?" }
+    };
+    static const int first[4] = { 0x02, 0x10, 0x1E, 0x2B };
+    static int shift;
+    const char *p;
+    int s, r;
+
+    if (plat_now() < paste_next)
+        return;
+    paste_next = plat_now() + 0.02;
+    if (paste_at == 0 && !paste_down) {         /* the keys of Ctrl+V or Shift+Insert may still be held */
+        pc_key(0x1D, 0, 0, 0);
+        pc_key(0x1D, 1, 0, 0);
+        pc_key(0x2A, 0, 0, 0);
+        pc_key(0x36, 0, 0, 0);
+    }
+    if (paste_down) {
+        pc_key(paste_down, 0, 0, 0);
+        if (shift)
+            pc_key(0x2A, 0, 0, 0);
+        paste_down = shift = 0;
+        return;
+    }
+    if (paste_at == paste_length) {
+        paste_at = paste_length = 0;
+        return;
+    }
+    if (pasted[paste_at] == ' ')
+        paste_down = 0x39;
+    for (s = 0; s < 2; s++)
+        for (r = 0; r < 4; r++)
+            if (!paste_down && (p = strchr(rows[s][r], pasted[paste_at])) != NULL) {
+                paste_down = first[r] + (int)(p - rows[s][r]);
+                shift = s;
+            }
+    paste_at++;
+    if (shift)
+        pc_key(0x2A, 0, 1, 0);
+    if (paste_down)
+        pc_key(paste_down, 0, 1, 0);
+}
+
 static void handle(const PlatEvent *e)
 {
     int w, h, pw, ph;
@@ -63,6 +114,10 @@ static void handle(const PlatEvent *e)
             break;
         }
         pc_key(e->scan, e->extended, e->down, e->locks);
+        break;
+    case PE_PASTE:
+        if (paste_length < (int)sizeof pasted && e->ch > 0 && e->ch < 128)
+            pasted[paste_length++] = (char)e->ch;
         break;
     case PE_BLUR:
         pc_release_keys();
@@ -94,6 +149,8 @@ static void service(void)
     inside = 1;
     while (plat_event(&e))
         handle(&e);
+    if (paste_length > 0)
+        paste_key();
     pc_timers();
     if (midas_timers)
         midas_timers();

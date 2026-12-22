@@ -8,7 +8,7 @@
 #define PLAT_H
 #include <stdint.h>
 
-enum { PE_NONE, PE_KEY, PE_CHAR, PE_MOUSE, PE_WHEEL, PE_SIZE, PE_BLUR, PE_CLOSE };
+enum { PE_NONE, PE_KEY, PE_CHAR, PE_MOUSE, PE_WHEEL, PE_SIZE, PE_BLUR, PE_CLOSE, PE_PASTE };
 enum { PB_LEFT = 1, PB_RIGHT = 2 };             /* mouse buttons */
 enum { PM_SHIFT = 1, PM_CTRL = 2, PM_ALT = 4 }; /* modifiers */
 
@@ -16,7 +16,7 @@ typedef struct PlatEvent {
     int type;
     int vk, scan, extended, down, repeat;       /* PE_KEY: Windows key code, PC scan code */
     int mods, locks;                            /* PM_xxx; 1 Scroll, 2 Num, 4 Caps Lock */
-    int ch;                                     /* PE_CHAR: Unicode */
+    int ch;                                     /* PE_CHAR; PE_PASTE: a character of a pasted text; Unicode */
     int x, y, button, buttons;                  /* PE_MOUSE: button = changed one (0: moved), buttons = held */
     int wheel;                                  /* PE_WHEEL: lines, up = positive */
 } PlatEvent;
