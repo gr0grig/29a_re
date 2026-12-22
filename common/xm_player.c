@@ -2,9 +2,13 @@
  * xm_player.c - plays the .XM modules of the intros.  Written for this port in place of MIDAS (issues 1, 2)
  * and MiniFMOD (issues 5, 7); it follows the documented behaviour of FastTracker II.
  */
+#ifdef _WIN32
 #include <windows.h>
 #include <mmsystem.h>
 #include <process.h>
+#else
+#include "../posix/plat.h"
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -849,6 +853,7 @@ int xm_render(XmSong *s, short *out, int frames)
 /* output                                                                    */
 /* ------------------------------------------------------------------------ */
 
+#ifdef _WIN32
 #define BUFFERS       4
 #define BUFFER_FRAMES 1024                                  /* 4 x 23 ms */
 
@@ -931,6 +936,45 @@ int xm_play(XmSong *song, int loop)
     player = (HANDLE)_beginthreadex(NULL, 0, player_thread, song, 0, NULL);
     return player != NULL;
 }
+
+#else  /* SDL */
+
+static XmSong *playing;
+
+static void music_source(void *user, int *mix, int frames)
+{
+    short part[512 * 2];
+    int i, n;
+
+    while (frames > 0) {
+        n = xm_render(user, part, frames > 512 ? 512 : frames);
+        if (n == 0)
+            break;
+        for (i = 0; i < n * 2; i++)
+            *mix++ += part[i];
+        frames -= n;
+    }
+}
+
+void xm_stop(void)
+{
+    if (playing != NULL)
+        plat_sound(PLAT_MUSIC, NULL, NULL);
+    playing = NULL;
+}
+
+int xm_play(XmSong *song, int loop)
+{
+    xm_stop();
+    if (song == NULL)
+        return 0;
+    xm_rewind(song, loop);
+    if (!plat_sound(PLAT_MUSIC, music_source, song))
+        return 0;
+    playing = song;
+    return 1;
+}
+#endif
 
 void xm_free(XmSong *s)
 {

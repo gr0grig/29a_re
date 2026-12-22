@@ -17,7 +17,7 @@ static int                  g_song_size;    /* 004c69e4 */
 static const unsigned char *g_song_data;    /* 004c69e8 */
 
 /* 004012e0: the name is ignored, there is only one "file" */
-static unsigned int memopen(char *name)
+static uintptr_t memopen(char *name)
 {
     MemFile *f = (MemFile *)calloc(sizeof *f, 1);
 
@@ -25,12 +25,12 @@ static unsigned int memopen(char *name)
     f->length = g_song_size;
     f->pos    = 0;
     f->data   = g_song_data;
-    return (unsigned int)f;
+    return (uintptr_t)f;
 }
 
 /* 00401310.  The original also frees the data pointer, although it is static (as in the MiniFMOD
  * sample, where it comes from a resource); a modern heap ends the program for that. */
-static void memclose(unsigned int handle)
+static void memclose(uintptr_t handle)
 {
     MemFile *f = (MemFile *)handle;
 
@@ -38,7 +38,7 @@ static void memclose(unsigned int handle)
 }
 
 /* 00401330 */
-static int memread(void *buffer, int size, unsigned int handle)
+static int memread(void *buffer, int size, uintptr_t handle)
 {
     MemFile *f = (MemFile *)handle;
 
@@ -50,7 +50,7 @@ static int memread(void *buffer, int size, unsigned int handle)
 }
 
 /* 00401370 */
-static void memseek(unsigned int handle, int pos, signed char mode)
+static void memseek(uintptr_t handle, int pos, signed char mode)
 {
     MemFile *f = (MemFile *)handle;
 
@@ -65,7 +65,7 @@ static void memseek(unsigned int handle, int pos, signed char mode)
 }
 
 /* 004013b0 */
-static int memtell(unsigned int handle)
+static int memtell(uintptr_t handle)
 {
     return ((MemFile *)handle)->pos;
 }

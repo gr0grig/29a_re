@@ -1,11 +1,11 @@
 /* Standard Blowfish constants: hexadecimal digits of pi (identical in the original files) */
-static const unsigned long BF_P_INIT[18] = {
+static const uint32_t BF_P_INIT[18] = {
     0x243f6a88UL, 0x85a308d3UL, 0x13198a2eUL, 0x03707344UL, 0xa4093822UL, 0x299f31d0UL,
     0x082efa98UL, 0xec4e6c89UL, 0x452821e6UL, 0x38d01377UL, 0xbe5466cfUL, 0x34e90c6cUL,
     0xc0ac29b7UL, 0xc97c50ddUL, 0x3f84d5b5UL, 0xb5470917UL, 0x9216d5d9UL, 0x8979fb1bUL
 };
 
-static const unsigned long BF_S_INIT[4][256] = {
+static const uint32_t BF_S_INIT[4][256] = {
   {
     0xd1310ba6UL, 0x98dfb5acUL, 0x2ffd72dbUL, 0xd01adfb7UL, 0xb8e1afedUL, 0x6a267e96UL,
     0xba7c9045UL, 0xf12c7f99UL, 0x24a19947UL, 0xb3916cf7UL, 0x0801f2e2UL, 0x858efc16UL,

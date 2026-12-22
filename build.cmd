@@ -15,15 +15,18 @@ call "%VS%\VC\Auxiliary\Build\vcvars32.bat" >nul 2>nul || exit /b 1
 set FAILED=0
 set CF=/nologo /c /O2 /MT /W3 /D_CRT_SECURE_NO_WARNINGS /D_CRT_NONSTDC_NO_WARNINGS /Icommon
 set LF=/nologo /SUBSYSTEM:WINDOWS
-set DOS=build\obj\win32\dos_win32.obj build\obj\win32\port_files.obj build\obj\win32\font8x8.obj
+set DOS=build\obj\win32\dos_win32.obj build\obj\win32\dos_pc.obj build\obj\win32\port_files.obj
 set DOSLIB=user32.lib gdi32.lib winmm.lib
 
 set OUT=build\obj\win32
 if not exist %OUT% mkdir %OUT%
-for %%f in (dos_win32 port_files font8x8 tp_win32 console_win32 midas_win32 minifmod_win32 xaudio_win32 tinyptc_win32 xm_player) do (
+for %%f in (dos_win32 port_files console_win32 xaudio_win32 tinyptc_win32) do (
     cl %CF% /Fo%OUT%\%%f.obj win32\%%f.c || exit /b 1
 )
 cl %CF% /DXAUDIO_SDK_32 /Fo%OUT%\xaudio32_win32.obj win32\xaudio_win32.c || exit /b 1
+for %%f in (dos_pc tp_rtl midas_port minifmod_port xm_player) do (
+    cl %CF% /Fo%OUT%\%%f.obj common\%%f.c || exit /b 1
+)
 cl %CF% /Fo%OUT%\blowfish.obj common\blowfish.c || exit /b 1
 cl %CF% /Fo%OUT%\xaplayer.obj common\xaplayer.c || exit /b 1
 cl %CF% /DXAUDIO_SDK_32 /Fo%OUT%\xaplayer32.obj common\xaplayer.c || exit /b 1
@@ -32,14 +35,14 @@ set W=%OUT%
 rem ---- issue 1
 call :issue 29a-1 || goto i2
 call :gui "29A#1"  "29a-1\loader.c" "%W%\port_files.obj user32.lib"
-call :dos intro    "29a-1\intro.c" "%W%\midas_win32.obj %W%\xm_player.obj"
-call :dos viewer   "29a-1\viewer.c 29a-1\data\jackpot.c" "%W%\tp_win32.obj"
+call :dos intro    "29a-1\intro.c" "%W%\midas_port.obj %W%\xm_player.obj"
+call :dos viewer   "29a-1\viewer.c 29a-1\data\jackpot.c" "%W%\tp_rtl.obj"
 call :dos saver    "29a-1\data\plasma.c" ""
 :i2
 call :issue 29a-2 || goto i3
 call :gui "29A#2"  "29a-2\loader.c" "%W%\port_files.obj user32.lib"
-call :dos intro    "29a-2\intro\*.c" "%W%\midas_win32.obj %W%\xm_player.obj windowscodecs.lib ole32.lib uuid.lib"
-call :dos viewer   "29a-2\viewer.c" "%W%\tp_win32.obj"
+call :dos intro    "29a-2\intro\*.c" "%W%\midas_port.obj %W%\xm_player.obj windowscodecs.lib ole32.lib uuid.lib"
+call :dos viewer   "29a-2\viewer.c" "%W%\tp_rtl.obj"
 call :dos saver    "29a-2\data\cosmos.c" ""
 call :dos gate_game "29a-2\data\gate_game.c" ""
 for %%p in (dementia ssr elvira sucksexee anti_eta redcode) do call :dos payload_%%p "29a-2\payloads\%%p.c" ""
@@ -52,7 +55,7 @@ call :dos viewer   "29a-3\viewer.c 29a-3\cipher.c 29a-3\fileview.c 29a-3\menu.c 
 set RD=%W%\port_files.obj user32.lib gdi32.lib shell32.lib comctl32.lib winmm.lib advapi32.lib
 call :issue 29a-4 || goto i5
 call :res 29a-4\reader.rc
-call :gui 29A-4    "29a-4\reader.c" "%W%\console_win32.obj %W%\font8x8.obj %W%\xaudio32_win32.obj %OBJ%\reader.res %RD%"
+call :gui 29A-4    "29a-4\reader.c" "%W%\console_win32.obj %W%\xaudio32_win32.obj %OBJ%\reader.res %RD%"
 call :dos intro1   "29a-4\intro1.c" ""
 call :dos intro2   "29a-4\intro2.c" ""
 :i5
@@ -61,7 +64,7 @@ call :res 29a-5\reader.rc
 set XF=/DXAUDIO_SDK_32
 call :gui 29A-5    "29a-5\reader.c" "%W%\xaplayer32.obj %W%\blowfish.obj %W%\xaudio32_win32.obj %OBJ%\reader.res %RD%"
 set XF=
-call :gui 29AIntro "29a-5\intro\*.c" "/ENTRY:mainCRTStartup %W%\tinyptc_win32.obj %W%\minifmod_win32.obj %W%\xm_player.obj %DOSLIB%"
+call :gui 29AIntro "29a-5\intro\*.c" "/ENTRY:mainCRTStartup %W%\tinyptc_win32.obj %W%\minifmod_port.obj %W%\xm_player.obj %DOSLIB%"
 :i6
 call :issue 29a-6 || goto i7
 call :res 29a-6\reader.rc
@@ -70,7 +73,7 @@ call :dll secret   "29a-6\secret\secret.c" 29a-6\secret\secret.def
 :i7
 call :issue 29a-7 || goto i7f
 call :res 29a-7\intro\intro.rc
-call :gui intro    "29a-7\intro\*.c" "%W%\minifmod_win32.obj %W%\xm_player.obj %OBJ%\intro.res d3d9.lib %DOSLIB%"
+call :gui intro    "29a-7\intro\*.c" "%W%\minifmod_port.obj %W%\xm_player.obj %OBJ%\intro.res d3d9.lib %DOSLIB%"
 :i7f
 call :issue 29a-7fe || goto i8
 call :res 29a-7fe\reader.rc

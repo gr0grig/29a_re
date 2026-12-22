@@ -14,7 +14,7 @@ typedef struct MemFile {
 } MemFile;
 
 /* 00403a0a: the name is ignored */
-static unsigned int memopen(char *name)
+static uintptr_t memopen(char *name)
 {
     MemFile *f = (MemFile *)calloc(sizeof *f, 1);
     HRSRC res;
@@ -24,17 +24,17 @@ static unsigned int memopen(char *name)
     f->data   = LockResource(LoadResource(NULL, res));
     f->length = SizeofResource(NULL, res);
     f->pos    = 0;
-    return (unsigned int)f;
+    return (uintptr_t)f;
 }
 
 /* 00403a4e */
-static void memclose(unsigned int handle)
+static void memclose(uintptr_t handle)
 {
     free((void *)handle);
 }
 
 /* 00403a59 */
-static int memread(void *buffer, int size, unsigned int handle)
+static int memread(void *buffer, int size, uintptr_t handle)
 {
     MemFile *f = (MemFile *)handle;
 
@@ -46,7 +46,7 @@ static int memread(void *buffer, int size, unsigned int handle)
 }
 
 /* 00403a8e */
-static void memseek(unsigned int handle, int pos, signed char mode)
+static void memseek(uintptr_t handle, int pos, signed char mode)
 {
     MemFile *f = (MemFile *)handle;
 
@@ -61,7 +61,7 @@ static void memseek(unsigned int handle, int pos, signed char mode)
 }
 
 /* 00403ac7 */
-static int memtell(unsigned int handle)
+static int memtell(uintptr_t handle)
 {
     return ((MemFile *)handle)->pos;
 }

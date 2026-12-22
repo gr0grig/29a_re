@@ -16,7 +16,7 @@
 
 #define BF_ROUNDS 16
 
-static unsigned long bf_f(const Blowfish *bf, unsigned long x)
+static uint32_t bf_f(const Blowfish *bf, uint32_t x)
 {
     return ((bf->s[0][(x >> 24) & 0xff] + bf->s[1][(x >> 16) & 0xff])
             ^ bf->s[2][(x >> 8) & 0xff]) + bf->s[3][x & 0xff];
@@ -39,9 +39,9 @@ void blowfish_delete(Blowfish *bf)
     free(bf);
 }
 
-void blowfish_encipher(const Blowfish *bf, unsigned long *left, unsigned long *right)
+void blowfish_encipher(const Blowfish *bf, uint32_t *left, uint32_t *right)
 {
-    unsigned long l = *left, r = *right, t;
+    uint32_t l = *left, r = *right, t;
     int i;
 
     for (i = 0; i < BF_ROUNDS; i++) {
@@ -53,9 +53,9 @@ void blowfish_encipher(const Blowfish *bf, unsigned long *left, unsigned long *r
     *right = l ^ bf->p[16];
 }
 
-void blowfish_decipher(const Blowfish *bf, unsigned long *left, unsigned long *right)
+void blowfish_decipher(const Blowfish *bf, uint32_t *left, uint32_t *right)
 {
-    unsigned long l = *left, r = *right, t;
+    uint32_t l = *left, r = *right, t;
     int i;
 
     for (i = BF_ROUNDS + 1; i > 1; i--) {
@@ -69,7 +69,7 @@ void blowfish_decipher(const Blowfish *bf, unsigned long *left, unsigned long *r
 
 void blowfish_set_key(Blowfish *bf, const unsigned char *key, int key_len)
 {
-    unsigned long l = 0, r = 0, data;
+    uint32_t l = 0, r = 0, data;
     int i, box, k, j = 0;
 
     memcpy(bf->p, BF_P_INIT, sizeof BF_P_INIT);
@@ -98,7 +98,7 @@ void blowfish_set_key(Blowfish *bf, const unsigned char *key, int key_len)
 void blowfish_decode(const Blowfish *bf, const unsigned char *in, unsigned char *out, int length)
 {
     int blocks;
-    unsigned long half[2];
+    uint32_t half[2];
 
     /* 32-bit little-endian halves, exactly as they lie in memory */
     for (blocks = (length + 7) >> 3; blocks > 0; blocks--) {

@@ -1,1 +1,5 @@
 *.cmd text eol=crlf
+Makefile text eol=lf
+*.py text eol=lf
+posix/** text eol=lf
+posix/README.md text

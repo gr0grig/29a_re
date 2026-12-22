@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>29A</title>
+<style>
+body { margin: 0 auto; max-width: 46em; padding: 1em; background: #000; color: #aaa; font: 16px/1.5 monospace; }
+h1 { color: #5f5; font-size: 1.4em; }
+a { color: #5ff; }
+dt { margin-top: 1em; }
+dt a { color: #fff; }
+dd { margin: 0 0 0 2em; }
+</style>
+</head>
+<body>
+<h1>29A</h1>
+<p>The shells of the magazine, rebuilt from the restored sources. Alt+Enter: full screen, Esc: back.
+F10 is the system menu of the issues 5 to 8.</p>
+<dl id="list"></dl>
+<script>
+const issues = [
+    ['Issue 1', '29a-1', '29A1', ['intro', 'viewer', 'saver']],
+    ['Issue 2', '29a-2', '29A2', ['intro', 'viewer&N Y', 'saver', 'gate_game', 'payload_dementia', 'payload_ssr',
+                                  'payload_elvira', 'payload_sucksexee', 'payload_anti_eta', 'payload_redcode']],
+    ['Issue 3', '29a-3', '29A3', ['intro', 'viewer&@29ADATA3.DAT']],
+    ['Issue 4', '29a-4', '29A-4', ['intro1', 'intro2']],
+    ['Issue 5', '29a-5', '29A-5', ['29AIntro']],
+    ['Issue 6', '29a-6', '29A-6', []],
+    ['Issue 7', '29a-7fe', '29A-7', ['intro']],
+    ['Issue 8', '29a-8', '29a-8', []]
+];
+const list = document.getElementById('list');
+function link(parent, text, path) {
+    const a = document.createElement('a');
+    a.textContent = text;
+    a.href = 'run.html?' + encodeURIComponent(path);
+    parent.append(a, ' ');
+}
+for (const [title, folder, main, parts] of issues) {
+    const dt = document.createElement('dt'), dd = document.createElement('dd');
+    link(dt, title, folder + '/' + main);
+    for (const part of parts)
+        link(dd, part.split('&')[0], (title === 'Issue 7' ? '29a-7' : folder) + '/' + part);
+    list.append(dt, dd);
+}
+</script>
+</body>
+</html>

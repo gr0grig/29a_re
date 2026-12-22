@@ -1,12 +1,18 @@
 /*
- * tp_win32.c - the part of the Turbo Pascal 7 run-time library (System, Crt, Dos) that the viewers of
+ * tp_rtl.c - the part of the Turbo Pascal 7 run-time library (System, Crt, Dos) that the viewers of
  * the issues 1 and 2 call.  Text goes straight to the emulated video memory, as with DirectVideo.
  */
+#ifdef _WIN32
 #include <windows.h>
 #include <io.h>
+#define plat_beep() MessageBeep(MB_OK)
+#else
+#include "../posix/plat.h"
+#endif
 #include <stdlib.h>
 #include <string.h>
-#include "../common/dos_compat.h"
+#include "dos_compat.h"
+#include "dos_pc.h"
 
 typedef struct { u16 ax, bx, cx, dx, bp, si, di, ds, es, flags; } Registers;
 
@@ -87,7 +93,7 @@ void tp_WriteChar(u8 c)
 
     switch (c) {
     case 7:
-        MessageBeep(MB_OK);
+        plat_beep();
         return;
     case 8:
         if (CURSOR_X > 0)
@@ -181,13 +187,13 @@ void tp_Intr(u8 num, Registers *t)
 
 void tp_GetTime(u16 *h, u16 *m, u16 *s, u16 *s100)
 {
-    SYSTEMTIME t;
+    int t[4];
 
-    GetLocalTime(&t);
-    *h = t.wHour;
-    *m = t.wMinute;
-    *s = t.wSecond;
-    *s100 = (u16)(t.wMilliseconds / 10);
+    pc_local_time(t);
+    *h = (u16)t[0];
+    *m = (u16)t[1];
+    *s = (u16)t[2];
+    *s100 = (u16)(t[3] / 10);
 }
 
 int  tp_FileExists(const char *path) { return _access(path, 0) == 0; }

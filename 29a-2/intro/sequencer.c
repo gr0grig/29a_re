@@ -163,12 +163,12 @@ int CSequencer_Command(CEffect *effect, int cmd, void *p1, void *p2, int p3)
 
     if (!def || !CBaseSeq_Init(&self->seq, def->loop, 0) || !def->track)
         return 0;
-    if ((int)p2 == 0) {
+    if ((int)(intptr_t)p2 == 0) {
         /* the times are the lengths of the intervals */
         for (key = def->track; key->time != -1.0f; key++)
             if (!CBaseSeq_AddKey(&self->seq, key->time))
                 return 0;
-    } else if ((int)p2 == 1) {
+    } else if ((int)(intptr_t)p2 == 1) {
         /* the times are absolute; not used by the intro */
         previous = def->track->time;
         for (key = def->track + 1; key->time != -1.0f; key++) {

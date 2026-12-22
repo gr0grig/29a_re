@@ -1226,28 +1226,34 @@ static void on_quiz_input(const INPUT_RECORD *input)
     }
 }
 
-/* 00404190 */
-static DWORD WINAPI input_loop(LPVOID unused)
+/* Body of the loop of 00404190; returns FALSE if there was no input */
+static BOOL handle_input(DWORD timeout)
 {
     INPUT_RECORD input;
 
+    if (!console_read(&input, timeout))
+        return FALSE;
+    if (input.EventType == FOCUS_EVENT)             /* the window was closed */
+        running = 0;
+    else if (secret_state == SECRET_QUIZ)
+        on_quiz_input(&input);
+    else if (!in_article)
+        on_menu_input(&input);
+    else
+        on_article_input(&input);
+    return TRUE;
+}
+
+#ifdef _WIN32
+/* 00404190 */
+static DWORD WINAPI input_loop(LPVOID unused)
+{
     (void)unused;
-    while (running) {
-        if (!console_read(&input, 100))
-            continue;
-        if (input.EventType == FOCUS_EVENT) {       /* the window was closed */
-            running = 0;
-            break;
-        }
-        if (secret_state == SECRET_QUIZ)
-            on_quiz_input(&input);
-        else if (!in_article)
-            on_menu_input(&input);
-        else
-            on_article_input(&input);
-    }
+    while (running)
+        handle_input(100);
     return 0;
 }
+#endif
 
 /* ------------------------------------------------------------------ */
 /* console, music, options                                            */
@@ -1381,7 +1387,9 @@ static void compose_menu_screen(void)
    question 4 is tested. */
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show)
 {
+#ifdef _WIN32
     DWORD thread_id;
+#endif
 
     (void)instance; (void)previous; (void)command_line; (void)show;
     port_enter_issue_folder();
@@ -1396,12 +1404,18 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         return -1;
     }
     srand((unsigned)time(NULL));
+#ifdef _WIN32
     input_thread = CreateThread(NULL, 0, input_loop, NULL, 0, &thread_id);
     if (input_thread == NULL) {
         shut_down();
         return -1;
     }
+#endif
     while (running) {
+#ifndef _WIN32                          /* no threads in the browser */
+        while (running && handle_input(0))
+            ;
+#endif
         if (volume_changed)
             update_music();
         if (!in_article) {
@@ -1418,8 +1432,10 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
         console_show(screen);
         Sleep(20);                      /* the original draws as fast as it can */
     }
+#ifdef _WIN32
     WaitForSingleObject(input_thread, INFINITE);
     CloseHandle(input_thread);
+#endif
     shut_down();
     return 0;
 }

@@ -1,10 +1,14 @@
 /*
- * midas_win32.c - the calls of the MIDAS sound system that the intros of the issues 1 (version 0.5) and 2
- * (version 1.1) make, on top of xm_player.c.  There is nothing to configure any more: Windows picks the device.
+ * midas_port.c - the calls of the MIDAS sound system that the intros of the issues 1 (version 0.5) and 2
+ * (version 1.1) make, on top of xm_player.c.  There is nothing to configure any more: the system picks the device.
  */
+#ifdef _WIN32
 #include <windows.h>
 #include <process.h>
-#include "../common/dos_compat.h"
+#else
+#include "../posix/plat.h"
+#endif
+#include "dos_compat.h"
 #include "../29a-1/intro_midas.h"
 #include "../29a-2/intro/thirdpty.h"
 #include "xm_player.h"
@@ -39,7 +43,7 @@ int  gmpFreeModule(gmpModule *module)   { xm_free((XmSong *)module); return 0; }
 
 static MIDAStimerCallback timer_callback;
 static double timer_rate;                       /* Hz */
-static volatile LONG timer_running;
+static volatile long timer_running;
 
 int         MIDASgetLastError(void)         { return 0; }
 const char *MIDASgetErrorMessage(int error) { (void)error; return "no sound"; }
@@ -49,6 +53,7 @@ int         MIDASinit(void)                 { return 1; }
 int         MIDASconfig(void)               { return 1; }
 
 /* The demo clock: `rate` calls a second on the average, whatever the granularity of Sleep(). */
+#ifdef _WIN32
 static unsigned __stdcall timer_thread(void *unused)
 {
     LARGE_INTEGER freq, start, now;
@@ -66,6 +71,17 @@ static unsigned __stdcall timer_thread(void *unused)
     }
     return 0;
 }
+#else
+static double timer_start, timer_calls;
+
+void midas_timers(void)                         /* called by posix/dos_sdl.c while the program waits */
+{
+    double due = (plat_now() - timer_start) * timer_rate;
+
+    for (; timer_running && timer_calls < due; timer_calls++)
+        timer_callback();
+}
+#endif
 
 int MIDASsetTimerCallbacks(unsigned rate_mhz, int display_sync, MIDAStimerCallback pre_vr,
                            MIDAStimerCallback imm_vr, MIDAStimerCallback in_vr)
@@ -73,8 +89,16 @@ int MIDASsetTimerCallbacks(unsigned rate_mhz, int display_sync, MIDAStimerCallba
     (void)display_sync; (void)imm_vr; (void)in_vr;
     timer_callback = pre_vr;
     timer_rate = rate_mhz / 1000.0;
+#ifdef _WIN32
     if (pre_vr != NULL && InterlockedExchange(&timer_running, 1) == 0)
         CloseHandle((HANDLE)_beginthreadex(NULL, 0, timer_thread, NULL, 0, NULL));
+#else
+    if (pre_vr != NULL && !timer_running) {
+        timer_start = plat_now();
+        timer_calls = 0;
+        timer_running = 1;
+    }
+#endif
     return 1;
 }
 

@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>29A</title>
+<!-- Runs one program: run.html?<issue>/<program>[&<arguments>].  A program that starts another one gets it in a frame
+     on top of its own page (Module.runProgram, called by posix/plat.c). -->
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: #aaa; font: 16px monospace; }
+canvas, iframe { position: fixed; left: 0; top: 0; width: 100%; height: 100%; border: 0; outline: 0; }
+#text { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+        white-space: pre-wrap; cursor: pointer; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+<div id="text">Loading...</div>
+<script>
+'use strict';
+const [path, args = ''] = decodeURIComponent(location.search.slice(1)).split('&');
+const [issue, program] = path.split('/');
+const nested = window.parent !== window;
+const text = document.getElementById('text');
+const errors = [];
+
+function show(message) { text.textContent = message; text.style.display = message ? 'flex' : 'none'; }
+
+function finished(code) {
+    if (nested) window.parent.postMessage({ exit: code }, location.origin);
+    else if (code) show(errors.slice(-10).join('\n') + '\n\nThe program ended with an error (' + code + ').');
+    else location.href = 'index.html';
+}
+
+/* A data file: the length of a list as 8 hexadecimal digits, the list as JSON [[name, size], ...], the files. */
+async function unpack(url) {
+    const answer = await fetch(url);
+    if (!answer.ok) throw new Error(url + ': ' + answer.status);
+    const bytes = new Uint8Array(await answer.arrayBuffer());
+    const string = (from, to) => new TextDecoder().decode(bytes.subarray(from, to));
+    let at = 8 + parseInt(string(0, 8), 16);
+    for (const [name, size] of JSON.parse(string(8, at))) {
+        Module.FS.mkdirTree(name.slice(0, name.lastIndexOf('/')));
+        Module.FS.writeFile(name, bytes.subarray(at, at + size));
+        at += size;
+    }
+}
+
+var Module = {
+    canvas: document.getElementById('canvas'),
+    thisProgram: './' + program,
+    arguments: args.split(' ').filter(Boolean),
+    print: console.log,
+    printErr(line) { errors.push(line); console.warn(line); },
+    onExit: finished,
+    onAbort(reason) { errors.push(String(reason)); finished(1); },
+    locateFile: (name) => issue + '/' + name,
+    preRun: [() => {
+        Module.addRunDependency('data');
+        Promise.all([unpack(issue + '/data.bin'), unpack('fonts.bin')]).then(
+            () => { show(''); Module.canvas.focus(); Module.removeRunDependency('data'); },
+            (error) => { errors.push(String(error)); finished(1); });
+    }],
+    runProgram: (name, tail) => new Promise((resolve) => {
+        const frame = document.createElement('iframe');
+        const listen = (event) => {
+            if (event.source !== frame.contentWindow || !event.data || event.data.exit === undefined) return;
+            window.removeEventListener('message', listen);
+            frame.remove();
+            window.focus();
+            Module.canvas.focus();
+            resolve(event.data.exit);
+        };
+        window.addEventListener('message', listen);
+        frame.allow = 'autoplay; fullscreen';
+        frame.src = 'run.html?' + encodeURIComponent(issue + '/' + name + '&' + tail);
+        frame.onload = () => frame.contentWindow && frame.contentWindow.focus();
+        document.body.appendChild(frame);
+    })
+};
+
+addEventListener('keydown', (event) => {        /* does the number pad write digits? */
+    if (event.location === KeyboardEvent.DOM_KEY_LOCATION_NUMPAD && /^Numpad[\dD]/.test(event.code))
+        Module.numLock = event.key.length === 1;
+}, true);
+
+function start() {
+    show('Loading...');
+    if (!/^[\w-]+\/[\w-]+$/.test(path)) return show('Which program?');
+    const script = document.createElement('script');
+    script.src = path + '.js';
+    script.onerror = () => { errors.push(script.src + ' is missing: make web'); finished(1); };
+    document.body.appendChild(script);
+}
+
+if (nested || navigator.webdriver) {
+    start();
+} else {                                        /* no sound without a click */
+    document.title = '29A - ' + program;
+    show('Click to start');
+    const go = () => { removeEventListener('click', go); removeEventListener('keydown', go); start(); };
+    addEventListener('click', go);
+    addEventListener('keydown', go);
+}
+</script>
+</body>
+</html>

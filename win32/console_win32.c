@@ -1,7 +1,7 @@
 /* console_win32.c - see console_win32.h */
 #include "console_win32.h"
 #include <windowsx.h>
-#include "font8x8.h"
+#include "../common/vga_fonts.inc"
 
 #define PIXELS_W    (CONSOLE_W * 8)
 #define PIXELS_H    (CONSOLE_H * 8)
@@ -16,7 +16,6 @@ static CRITICAL_SECTION lock;                   /* cells, queue */
 static CHAR_INFO shown[CONSOLE_W * CONSOLE_H];
 static INPUT_RECORD queue[QUEUE_SIZE];
 static int      queue_head, queue_count;
-static unsigned char font[256][8];
 static unsigned pixels[PIXELS_W * PIXELS_H];    /* window thread only */
 
 static void put_input(const INPUT_RECORD *input)
@@ -121,7 +120,7 @@ static void paint(HWND wnd, HDC dc)
     EnterCriticalSection(&lock);
     for (cell = 0; cell < CONSOLE_W * CONSOLE_H; cell++) {
         c = &shown[cell];
-        glyph = font[(unsigned char)c->Char.AsciiChar];
+        glyph = rom_font8x8[(unsigned char)c->Char.AsciiChar];
         ink = color[c->Attributes & 15];
         paper = color[c->Attributes >> 4 & 15];
         p = pixels + cell / CONSOLE_W * 8 * PIXELS_W + cell % CONSOLE_W * 8;
@@ -246,7 +245,6 @@ BOOL console_open(const char *title, BOOL mouse)
     ready = CreateEventA(NULL, TRUE, FALSE, NULL);
     input_event = CreateEventA(NULL, FALSE, FALSE, NULL);
     mouse_enabled = mouse;
-    load_font8x8(font);
     thread = CreateThread(NULL, 0, window_thread, (LPVOID)title, 0, NULL);
     if (thread == NULL)
         return FALSE;

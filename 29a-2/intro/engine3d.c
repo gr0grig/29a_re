@@ -221,7 +221,7 @@ int CEngine3D_Command(CEffect *effect, int cmd, void *p1, void *p2, int p3)
     (void)p3;
     switch (cmd) {
     case CMD_3D_CAMERA:
-        return CEngine3D_SelectCamera(self, (int)p1);           /* inlined */
+        return CEngine3D_SelectCamera(self, (int)(intptr_t)p1);           /* inlined */
 
     case CMD_3D_SCENE:
         return CEngine3D_LoadScene(self, (const char *)p1);     /* inlined */
@@ -237,7 +237,7 @@ int CEngine3D_Command(CEffect *effect, int cmd, void *p1, void *p2, int p3)
         return 1;
 
     case CMD_3D_UNKNOWN:
-        self->unknown = (int)p1;
+        self->unknown = (int)(intptr_t)p1;
         return 1;
 
     case CMD_3D_BACKGROUND:

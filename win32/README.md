@@ -18,9 +18,9 @@ Alt+Enter - полный экран (№1-4). У интро №7 для этог
 
 | Было | Стало | Файл |
 |---|---|---|
-| DOS, BIOS, VGA, клавиатура, мышь, таймер, динамик | окно и отдельный поток для программы | `dos_win32.c` |
-| библиотека Turbo Pascal (вьюеры №1, 2) | свои функции `tp_*` | `tp_win32.c` |
-| MIDAS, MiniFMOD | проигрыватель XM поверх waveOut | `midas_win32.c`, `minifmod_win32.c`, `xm_player.c` |
+| DOS, BIOS, VGA, клавиатура, мышь, таймер, динамик | окно и отдельный поток для программы | `dos_win32.c`, `../common/dos_pc.c` |
+| библиотека Turbo Pascal (вьюеры №1, 2) | свои функции `tp_*` | `../common/tp_rtl.c` |
+| MIDAS, MiniFMOD | проигрыватель XM поверх waveOut | `midas_port.c`, `minifmod_port.c`, `xm_player.c` в `../common` |
 | `XAUDIO.DLL` | MP3 через MCI | `xaudio_win32.c` |
 | VESA и libjpeg (интро №2) | кадр 565 в окне, WIC | `29a-2/intro/video.c`, `jpegmem.c` |
 | TinyPTC (интро №5) | GDI | `tinyptc_win32.c` |
@@ -28,7 +28,7 @@ Alt+Enter - полный экран (№1-4). У интро №7 для этог
 | полноэкранная консоль 80x50 (№4) | своё окно | `console_win32.c` |
 | запуск вложенных DOS-программ через временные файлы | отдельные `.exe` той же сборки | `port_files.c` |
 
-Шрифт 8x8 читается из `CGA80WOA.FON` Windows. Без этого файла берётся шрифт Terminal.
+Шрифты 8x8 и 8x16 - знаки из ПЗУ VGA, `../common/vga_fonts.inc`.
 
 ## Отличия от оригиналов
 

@@ -1,19 +1,19 @@
-/* minifmod_win32.c - the MiniFMOD calls of the intros of the issues 5 and 7, on top of xm_player.c */
+/* minifmod_port.c - the MiniFMOD calls of the intros of the issues 5 and 7, on top of xm_player.c */
 #include <stdio.h>
 #include <stdlib.h>
 #include "../29a-5/intro/minifmod.h"
 #include "xm_player.h"
 
-static unsigned int (*file_open)(char *name);
-static void (*file_close)(unsigned int handle);
-static int  (*file_read)(void *buffer, int size, unsigned int handle);
-static void (*file_seek)(unsigned int handle, int pos, signed char mode);
-static int  (*file_tell)(unsigned int handle);
+static uintptr_t (*file_open)(char *name);
+static void (*file_close)(uintptr_t handle);
+static int  (*file_read)(void *buffer, int size, uintptr_t handle);
+static void (*file_seek)(uintptr_t handle, int pos, signed char mode);
+static int  (*file_tell)(uintptr_t handle);
 
-void FSOUND_File_SetCallbacks(unsigned int (*open_cb)(char *name), void (*close_cb)(unsigned int handle),
-                              int (*read_cb)(void *buffer, int size, unsigned int handle),
-                              void (*seek_cb)(unsigned int handle, int pos, signed char mode),
-                              int (*tell_cb)(unsigned int handle))
+void FSOUND_File_SetCallbacks(uintptr_t (*open_cb)(char *name), void (*close_cb)(uintptr_t handle),
+                              int (*read_cb)(void *buffer, int size, uintptr_t handle),
+                              void (*seek_cb)(uintptr_t handle, int pos, signed char mode),
+                              int (*tell_cb)(uintptr_t handle))
 {
     file_open = open_cb;
     file_close = close_cb;
@@ -30,7 +30,7 @@ signed char FSOUND_Init(int mixrate, int vcmmode)
 
 FMUSIC_MODULE *FMUSIC_LoadSong(signed char *name, SAMPLELOADCALLBACK sampleloadcallback)
 {
-    unsigned int handle = file_open((char *)name);
+    uintptr_t handle = file_open((char *)name);
     XmSong *song = NULL;
     void *data;
     int size;

@@ -34,7 +34,7 @@ int CEffect_Command(CEffect *self, int cmd, void *p1, void *p2, int p3)
     case CMD_START_NOW:
         self->start = Timer_Now();
         if (p1)
-            self->end = (int)p1;
+            self->end = (int)(intptr_t)p1;
         return 1;
     case CMD_STOP_NOW:
         self->end = Timer_Now();
@@ -45,10 +45,10 @@ int CEffect_Command(CEffect *self, int cmd, void *p1, void *p2, int p3)
     case CMD_SEQUENCE:
         return 1;
     case CMD_SET_START:
-        self->start = (int)p1;
+        self->start = (int)(intptr_t)p1;
         return 1;
     case CMD_SET_END:
-        self->end = (int)p1;
+        self->end = (int)(intptr_t)p1;
         return 1;
     }
     return 0;

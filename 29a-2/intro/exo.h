@@ -481,7 +481,8 @@ int Fixed_Div(int a, int b);
  * comparisons really lower-case both strings, constants included. */
 int Name_Equal(const char *a, const char *b);
 
-#define EXO_SIZE_CHECK(type, size) typedef char check_##type[sizeof(type) == (size) ? 1 : -1]
+/* the sizes of the original, which has 32-bit pointers */
+#define EXO_SIZE_CHECK(type, size) typedef char check_##type[sizeof(void *) != 4 || sizeof(type) == (size) ? 1 : -1]
 EXO_SIZE_CHECK(CArray, 0x18);
 EXO_SIZE_CHECK(CError, 0x48);
 EXO_SIZE_CHECK(CMap, 0x78);
