@@ -19,6 +19,7 @@
 #include "resource.h"
 #include "xaplayer.h"
 #include "../win32/port_files.h"
+#include "../win32/ui_scale.h"
 
 #define WINDOW_CLASS     "READER29A8"
 #define ISSUE_TITLE      "29A issue #8"
@@ -307,7 +308,7 @@ static void paint_tree(HWND window)
     SetBkMode(back_dc, TRANSPARENT);
     SelectObject(back_dc, title_font);
     SetTextColor(back_dc, RGB(255, 255, 255));
-    TextOutA(back_dc, client.right - 256, client.bottom - 56, ISSUE_TITLE, 12);
+    TextOutA(back_dc, client.right - scaled(256), client.bottom - scaled(56), ISSUE_TITLE, 12);
     BitBlt(dc, clip.left, clip.top, clip.right - clip.left, clip.bottom - clip.top,
            back_dc, clip.left, clip.top, SRCCOPY);
 
@@ -388,6 +389,13 @@ static void on_destroy(HWND window)
 static void on_size(int width, int height)
 {
     const UINT flags = SWP_NOMOVE | SWP_NOZORDER | SWP_NOREDRAW | SWP_NOACTIVATE;
+    static const int icons[3] = { IDI_READER, IDI_FOLDER, IDI_ARTICLE };
+
+    if (tree_window != NULL && text_window != NULL &&
+        scale_ui(width, height, GetModuleHandleA(NULL), tree_window, old_tree_proc, &tree_images, icons, 48, text_window)) {
+        DeleteObject(title_font);
+        title_font = scaled_font("Tahoma", 48);
+    }
 
     if (tree_window != NULL)
         SetWindowPos(tree_window, NULL, 0, 0, width, height, flags);

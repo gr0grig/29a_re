@@ -23,6 +23,7 @@
 #include "blowfish.h"
 #include "xaplayer.h"
 #include "../win32/port_files.h"
+#include "../win32/ui_scale.h"
 
 #define WINDOW_CLASS   "Reader29AWndClass"
 #define ISSUE_TITLE    "29A issue #5"
@@ -86,12 +87,21 @@ static void show_child(HWND window, BOOL visible)
 static void layout(int width, int height)
 {
     const UINT keep = SWP_NOZORDER | SWP_NOREDRAW | SWP_NOACTIVATE;
+    static const int icons[3] = { IDI_READER, IDI_FOLDER, IDI_ARTICLE };
+
+    if (scale_ui(width, height, app_instance, tree_window, old_tree_proc, &tree_images, icons, 32, text_window)) {
+        HFONT old_font = ui_font;
+        ui_font = scaled_font("Tahoma", 24);
+        SendMessageA(header_window, WM_SETFONT, (WPARAM)ui_font, FALSE);
+        SendMessageA(index_button, WM_SETFONT, (WPARAM)ui_font, FALSE);
+        DeleteObject(old_font);
+    }
 
     SetWindowPos(tree_window, NULL, 0, 0, width - 50, height - 50, keep | SWP_NOMOVE);
     SetWindowPos(secret_mark, NULL, width - SECRET_CORNER, height - SECRET_CORNER, 0, 0, keep | SWP_NOSIZE);
-    SetWindowPos(header_window, NULL, 0, 0, width, 50, keep | SWP_NOMOVE);
-    SetWindowPos(index_button, NULL, width - 80, 5, 75, 40, keep);
-    SetWindowPos(text_window, NULL, 50, 0, width, height - 50, keep | SWP_NOMOVE);
+    SetWindowPos(header_window, NULL, 0, 0, width, scaled(50), keep | SWP_NOMOVE);
+    SetWindowPos(index_button, NULL, width - scaled(80), scaled(5), scaled(75), scaled(40), keep);
+    SetWindowPos(text_window, NULL, 0, scaled(50), width, height - scaled(50), keep);
     InvalidateRect(main_window, NULL, TRUE);
 }
 
