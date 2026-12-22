@@ -25,6 +25,7 @@
 #include "resource.h"
 #include "blowfish.h"
 #include "xaplayer.h"
+#include "../win32/port_files.h"
 
 #define WINDOW_CLASS   "Reader29AWndClass"
 #if READER_ISSUE == 7
@@ -71,7 +72,6 @@ static BITMAP     bitmap_info;                  /* 00410090 */
 static HWND       secret_mark;                  /* 004100a8: static "secret", no such bitmap here */
 static HINSTANCE  app_instance;                 /* 004100b0 */
 static HMODULE    richedit_dll;                 /* 004100b4 */
-static OSVERSIONINFOA os_version;               /* 004100b8 */
 static HPALETTE   bitmap_palette;               /* 0041014c */
 static char       ini_path[MAX_PATH + 20];      /* 00410154 */
 static WNDPROC    old_tree_proc;                /* 00410260 */
@@ -459,7 +459,7 @@ static BOOL on_create(void)
     SendMessageA(tree_window, TVM_SETTEXTCOLOR, 0, RGB(255, 255, 255));
     SendMessageA(tree_window, TVM_SETLINECOLOR, 0, RGB(200, 200, 200));
     SendMessageA(tree_window, TVM_SETINSERTMARKCOLOR, 0, RGB(255, 255, 255));
-    old_tree_proc = (WNDPROC)SetWindowLongA(tree_window, GWL_WNDPROC, (LONG)tree_window_proc);
+    old_tree_proc = (WNDPROC)SetWindowLongPtrA(tree_window, GWLP_WNDPROC, (LONG_PTR)tree_window_proc);
 
     strcpy(edit_class, have_richedit20 ? "RichEdit20A" : "RichEdit");
     text_window = CreateWindowExA(0, edit_class, "", WS_CHILD | WS_VSCROLL | ES_READONLY | ES_MULTILINE,
@@ -690,7 +690,7 @@ static LRESULT CALLBACK main_window_proc(HWND window, UINT msg, WPARAM wparam, L
         PostQuitMessage(0);
         return 0;
     case WM_DESTROY:
-        SetWindowLongA(tree_window, GWL_WNDPROC, (LONG)old_tree_proc);
+        SetWindowLongPtrA(tree_window, GWLP_WNDPROC, (LONG_PTR)old_tree_proc);
         DeleteObject(background);
         DeleteObject(bitmap_palette);
         cleanup();
@@ -805,12 +805,12 @@ static BOOL create_main_window(HINSTANCE instance)
     strcpy(ini_path, bitmap_path);
     strcpy(music_path, bitmap_path);
     strcpy(secret_path, bitmap_path);
-    strcpy(secret_dll_path, bitmap_path);
+    strcpy(secret_dll_path, port_program_folder());     /* ours, not the one in CONFIG */
     strcat(ini_path, "\\CONFIG\\READER.INI");
     strcat(bitmap_path, "\\CONFIG\\BG.BMP");
     strcat(music_path, "\\CONFIG\\MUSIC.MP3");
     strcat(secret_path, "\\CONFIG\\SDATA.29A");
-    strcat(secret_dll_path, "\\CONFIG\\SECRET.DLL");
+    strcat(secret_dll_path, "secret.dll");
     if (!load_secret_dll())
         return FALSE;
 
@@ -847,6 +847,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     MSG msg;
 
     (void)command_line; (void)show;
+    port_enter_issue_folder();
     if (previous != NULL)
         return 0;
     InitCommonControls();
@@ -858,8 +859,6 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     state = STATE_INDEX;
     password[0] = '\0';
     start_time = GetTickCount();
-    os_version.dwOSVersionInfoSize = sizeof os_version;
-    GetVersionExA(&os_version);
     register_class(instance);
     if (!create_main_window(instance))
         return 0;

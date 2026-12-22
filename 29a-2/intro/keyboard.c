@@ -83,7 +83,7 @@ void Keyboard_Remove(void)
 int Keyboard_GetKey(void)
 {
     while (!g_key_ready)
-        ;
+        dos_idle();
     g_key_ready = 0;
     return s_char | s_shift << 8;
 }

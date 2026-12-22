@@ -3,18 +3,11 @@
  *
  * A 32-bit DOS program (Watcom C, PMODE/W extender, MIDAS sound).  A 320x240
  * picture is rotated and zoomed over the whole mode 13h screen while the XM
- * module 29adata3.dat plays; any key ends it.  There is no frame timing: the
- * picture turns as fast as the CPU can draw.
+ * module 29adata3.dat plays; any key ends it.  The original has no frame timing:
+ * its picture turns as fast as the CPU can draw.
  */
 #include <math.h>
 #include "dos_compat.h"
-#ifdef __WATCOMC__
-#include <i86.h>
-#define inportb(p)     inp(p)
-#define outportb(p, v) outp(p, v)
-#else
-int kbhit(void);
-#endif
 #include "intro_midas.h"
 #include "data/intro_image.inc"         /* intro_texture, intro_palette */
 
@@ -23,10 +16,11 @@ int kbhit(void);
 #define TEX_W       320
 #define TEX_MASK    0xFFFF              /* wraps inside 204.8 texture lines */
 #define ANGLES      256
-#define SCREEN      ((u8 *)0xA0000)     /* flat address space */
+#define SCREEN      screen
 
 static const char *music_file = "29adata3.dat";         /* 00040d00 */
 
+static u8 *screen;                      /* video memory, 000a0000 in the flat address space */
 static s16 cos_table[ANGLES];           /* 000440e0: 8.8 fixed point */
 static s16 sin_table[ANGLES];           /* 000442e0 */
 static const u8 *palette;               /* 000444e4 */
@@ -81,6 +75,15 @@ static void set_video_mode(u16 mode)
     int86(0x10, &r, &r);
 }
 
+static int key_pressed(void)            /* kbhit() */
+{
+    union REGS r;
+
+    r.h.ah = 0x01;
+    int86(0x16, &r, &r);
+    return !(r.x.flags & 0x40);
+}
+
 /* 000101bc */
 int main(void)
 {
@@ -88,6 +91,7 @@ int main(void)
     int i, go;
 
     texture = intro_texture;
+    screen = (u8 *)MK_FP(0xA000, 0);
 
     midasSetDefaults();
     midasDetectSoundCard();
@@ -109,7 +113,8 @@ int main(void)
     for (i = 0; i < 768; i++)
         outportb(0x3C9, palette[i]);
 
-    while (!kbhit()) {
+    while (!key_pressed()) {
+        dos_wait_retrace(2);            /* 35 frames per second; no limit in the original */
         draw_rotozoom(angle);
         angle += 2;
     }

@@ -21,7 +21,7 @@ static void ignore_message(XaPlayer *self, const XA_Message *message)
 
 static LRESULT CALLBACK hidden_window_proc(HWND window, UINT msg, WPARAM wparam, LPARAM lparam)
 {
-    XaPlayer *self = (XaPlayer *)GetWindowLongA(window, GWL_USERDATA);
+    XaPlayer *self = (XaPlayer *)GetWindowLongPtrA(window, GWLP_USERDATA);
     XA_Message message;
 
     if (self != NULL && msg >= XA_WIN32_MSG_BASE &&
@@ -69,7 +69,7 @@ static int create_hidden_window(XaPlayer *self)
     self->window = CreateWindowExA(0, self->class_name, "Xaudio Hidden Window", 0,
                                    0, 0, 0, 0, NULL, NULL, self->instance, NULL);
     if (self->window != NULL)
-        SetWindowLongA(self->window, GWL_USERDATA, (LONG)self);
+        SetWindowLongPtrA(self->window, GWLP_USERDATA, (LONG_PTR)self);
     return 1;
 }
 

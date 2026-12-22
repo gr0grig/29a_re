@@ -123,70 +123,28 @@ CMap     *CMapList_Create(CMapList *self, const char *name, int w, int h, int fo
 
 /* ----------------------------------------------------------------- CVideo */
 
-typedef struct VbeInfo {                    /* INT 10h AX=4F00h */
-    char signature[4];
-    u16  version;           /* 0x0102, 0x0200 ... */
-    u32  oem_string;        /* seg:off */
-    u32  capabilities;
-    u32  mode_list;         /* seg:off, words, 0xffff terminated */
-    u16  total_memory;      /* 64 KB units */
-    u8   reserved[0x200 - 0x14];
-} VbeInfo;
-
-typedef struct VbeModeInfo {                /* INT 10h AX=4F01h */
-    u16 attributes;         /* bit 0 supported, bit 7 linear frame buffer */
-    u8  win_a, win_b;
-    u16 win_granularity;    /* KB */
-    u16 win_size;
-    u16 win_a_seg, win_b_seg;
-    u32 win_func;
-    u16 pitch;
-    u16 width, height;
-    u8  char_w, char_h;
-    u8  planes;
-    u8  bpp;
-    u8  misc[0x28 - 0x1a];
-    u32 lfb_physical;
-    u8  reserved[0x100 - 0x2c];
-} VbeModeInfo;
-
 typedef struct VideoMode {
     u16 width, height;      /* 0xffff = no mode */
     u8  bpp;
     u8  bytespp;
-    int mode;
-    int old_mode;           /* restored at exit; -1 = nothing to restore */
-    int linear;
     u16 pitch;
     int frame_size;
-    int reserved;
-    int display_start;
-    u8  bank;               /* current 64 KB bank */
-    u8  bank_shift;         /* 64 KB bank -> window granularity units */
     int frames;
     u8 *framebuffer;
-} VideoMode;                                /* 0x2a bytes */
+} VideoMode;
 
 typedef struct CVideo {
     CError       base;
-    int          split_pending; /* the last pointer crosses a bank */
-    u8          *split_buffer;  /* 16 lines */
-    int          split_start;   /* offset in the first bank */
-    int          split_end;     /* offset in the second one */
     int          prepared;
     int          active;
-    int          tweak;         /* CRTC double scan: 480 -> 240 lines */
     VideoMode   *mode;
-    VbeInfo     *vbe;
-    VbeModeInfo *mode_info;
-} CVideo;                                   /* 0x70 bytes */
+} CVideo;
 
 int     CVideo_FrameCount(const CVideo *self);
 CVideo *CVideo_Construct(CVideo *self);
 void    CVideo_Destruct(CVideo *self);
 int     CVideo_Setup(CVideo *self, unsigned bpp);
 int     CVideo_Init(CVideo *self, int w, int h, int bpp, int linear, int tweak);
-int     CVideo_Prepare(CVideo *self, int mode, int linear, int tweak);
 void    CVideo_SetMode(CVideo *self);
 void    CVideo_Restore(CVideo *self);
 void    CVideo_EndFrame(CVideo *self);
@@ -528,10 +486,6 @@ EXO_SIZE_CHECK(CArray, 0x18);
 EXO_SIZE_CHECK(CError, 0x48);
 EXO_SIZE_CHECK(CMap, 0x78);
 EXO_SIZE_CHECK(CMapList, 0x60);
-EXO_SIZE_CHECK(VbeInfo, 0x200);
-EXO_SIZE_CHECK(VbeModeInfo, 0x100);
-EXO_SIZE_CHECK(VideoMode, 0x2a);
-EXO_SIZE_CHECK(CVideo, 0x70);
 EXO_SIZE_CHECK(DbEntry, 0x12);
 EXO_SIZE_CHECK(DbHeader, 0x30);
 EXO_SIZE_CHECK(CDatabase, 0x4c);

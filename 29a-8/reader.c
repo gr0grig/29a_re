@@ -18,6 +18,7 @@
 #include <string.h>
 #include "resource.h"
 #include "xaplayer.h"
+#include "../win32/port_files.h"
 
 #define WINDOW_CLASS     "READER29A8"
 #define ISSUE_TITLE      "29A issue #8"
@@ -367,7 +368,7 @@ static void on_destroy(HWND window)
     Shell_NotifyIconA(NIM_DELETE, &icon);
 
     if (old_tree_proc != NULL)
-        SetWindowLongA(tree_window, GWL_WNDPROC, (LONG)old_tree_proc);
+        SetWindowLongPtrA(tree_window, GWLP_WNDPROC, (LONG_PTR)old_tree_proc);
     if (theme_bitmap != NULL)
         DeleteObject(theme_bitmap);
     if (theme_palette != NULL)
@@ -625,7 +626,7 @@ static BOOL create_windows(HINSTANCE instance)
                                   0, 0, 0, 0, window, (HMENU)ID_TREE, instance, NULL);
     if (tree_window == NULL)
         return FALSE;
-    old_tree_proc = (WNDPROC)SetWindowLongA(tree_window, GWL_WNDPROC, (LONG)tree_window_proc);
+    old_tree_proc = (WNDPROC)SetWindowLongPtrA(tree_window, GWLP_WNDPROC, (LONG_PTR)tree_window_proc);
     SendMessageA(tree_window, TVM_SETINDENT, 48, 0);
     SendMessageA(tree_window, TVM_SETIMAGELIST, TVSIL_NORMAL, (LPARAM)tree_images);
     SendMessageA(tree_window, TVM_SETIMAGELIST, TVSIL_STATE, (LPARAM)tree_images);
@@ -669,6 +670,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     MSG msg;
 
     (void)command_line; (void)show;
+    port_enter_issue_folder();
     msg.wParam = 0;             /* uninitialised in the original if create_windows() fails */
     if (previous != NULL) {
         MessageBoxA(NULL, "Another instance is already running", "Error", MB_ICONHAND);

@@ -11,8 +11,7 @@
 
 static const char symbols[3] = { '\233', '\234', '?' };
 
-/* CS:0238.  Not reset by the program: the image is decrypted anew for every game. */
-static u8 credits = 5;
+static u8 credits;                          /* CS:0238 */
 
 static u8 reel[3];                          /* CS:0239 */
 static u8 stop_at[3];                       /* CS:023c */
@@ -55,7 +54,6 @@ static void spin(void)
     static const u8 column[3] = { 0x19, 0x21, 0x29 };
     union REGS r;
     u8 minute, second, hundredth;
-    volatile u16 pause;
     int i;
 
     r.h.ah = 0x07;                          /* wait for a key, no echo */
@@ -78,8 +76,7 @@ static void spin(void)
     put_at(13, 0x26, (u8)(credits + '0'));
 
     do {
-        for (pause = 0x1FFF; pause != 0; pause--)
-            ;
+        dos_sleep(8);                       /* an empty loop of 1FFFh turns in the original */
         for (i = 0; i < 3; i++)
             if (reel[i] != stop_at[i]) {
                 show_reel(column[i], reel[i]);
@@ -93,6 +90,7 @@ int jackpot(void)
 {
     union REGS r;
 
+    credits = 5;                            /* the original image is decrypted anew for every game */
     r.x.ax = 0x0600;                        /* clear the screen */
     r.x.cx = 0;
     r.h.dh = 23;

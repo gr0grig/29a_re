@@ -100,6 +100,10 @@ int main(void)
     create_stars();
 
     for (;;) {
+        /* once per frame; the original only waits for the start of the retrace and relies on
+         * being slower than that */
+        while (inportb(0x3DA) & 8)
+            ;
         while (!(inportb(0x3DA) & 8))
             ;
         for (i = 0; i < STARS; i++)

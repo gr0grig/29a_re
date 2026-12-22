@@ -10,6 +10,7 @@
  * Video: VGA 320x400, 256 colours, unchained (4 planes), two pages at A000 and A800.
  * Addresses in comments are offsets in the load image.
  */
+#include <string.h>
 #include "dos_compat.h"
 
 #include "gate_data.inc"
@@ -51,11 +52,10 @@ static u8 random_bits(u8 mask)
 /* 00af */
 static void clear_video(void)
 {
-    u16 far *p = (u16 far *)MK_FP(draw_segment, 0);
-    u16 i;
+    int plane;
 
-    for (i = 0; i < 2 * PAGE_WORDS; i++)
-        p[i] = 0;
+    for (plane = 0; plane < 4; plane++)     /* the VGA writes to all four at once */
+        memset(dos_vga_plane(plane), 0, 0x10000);
 }
 
 static void modify_register(u16 port, u8 index, u8 and_mask, u8 or_mask)
@@ -110,8 +110,7 @@ static void wait_retrace(void)
 /* 00bf  Shows the page just drawn and clears the other one for the next frame. */
 static void flip_pages(void)
 {
-    u16 far *p;
-    u16 i;
+    int plane;
 
     outport(0x3C4, 0x0F02);                 /* write to all planes */
     if (draw_segment == 0xA000) {
@@ -123,9 +122,8 @@ static void flip_pages(void)
         wait_retrace();
         draw_segment = 0xA000;
     }
-    p = (u16 far *)MK_FP(draw_segment, 0);
-    for (i = 0; i < PAGE_WORDS; i++)
-        p[i] = 0;
+    for (plane = 0; plane < 4; plane++)
+        memset(dos_vga_plane(plane) + ((draw_segment - 0xA000) << 4), 0, PAGE_WORDS * 2);
 }
 
 /* 0144  int 9 handler; the BIOS handler is not called. */

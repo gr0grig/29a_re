@@ -21,9 +21,9 @@ static DWORD float_bits(float f)
     return d;
 }
 
-static void set_state(DWORD state, DWORD value)
+static void set_state(D3DRENDERSTATETYPE state, DWORD value)
 {
-    IDirect3DDevice8 *dev = Display_GetDevice(g_display);
+    IDirect3DDevice9 *dev = Display_GetDevice(g_display);
 
     dev->lpVtbl->SetRenderState(dev, state, value);
 }
@@ -51,12 +51,12 @@ void Particles_Destroy(Particles *p)
 /* 00403be8 */
 void Particles_Draw(Particles *p)
 {
-    IDirect3DDevice8 *dev;
+    IDirect3DDevice9 *dev;
 
     if (p->visible == 0)
         return;
     dev = Display_GetDevice(g_display);
-    dev->lpVtbl->SetTexture(dev, 0, p->texture);
+    dev->lpVtbl->SetTexture(dev, 0, (IDirect3DBaseTexture9 *)p->texture);
     set_state(D3DRS_POINTSPRITEENABLE, TRUE);
     set_state(D3DRS_POINTSCALEENABLE, TRUE);
     set_state(D3DRS_POINTSCALE_A, float_bits(0.0f));
@@ -65,8 +65,8 @@ void Particles_Draw(Particles *p)
     set_state(D3DRS_POINTSIZE, float_bits(0.85f));
     set_state(D3DRS_LIGHTING, FALSE);
     set_state(D3DRS_ZWRITEENABLE, FALSE);
-    dev->lpVtbl->SetVertexShader(dev, PARTICLE_FVF);
-    dev->lpVtbl->SetStreamSource(dev, 0, p->vertices, sizeof(ParticleVertex));
+    dev->lpVtbl->SetFVF(dev, PARTICLE_FVF);
+    dev->lpVtbl->SetStreamSource(dev, 0, p->vertices, 0, sizeof(ParticleVertex));
     dev->lpVtbl->DrawPrimitive(dev, D3DPT_POINTLIST, 0, p->visible);
     set_state(D3DRS_ZWRITEENABLE, TRUE);
     set_state(D3DRS_LIGHTING, TRUE);
@@ -76,11 +76,11 @@ void Particles_Draw(Particles *p)
 /* 00403d9e */
 void Particles_Init(Particles *p)
 {
-    IDirect3DDevice8 *dev = Display_GetDevice(g_display);
+    IDirect3DDevice9 *dev = Display_GetDevice(g_display);
 
     dev->lpVtbl->CreateVertexBuffer(dev, 0x1600,    /* sizeof p->item, more than needed */
                                     D3DUSAGE_DYNAMIC | D3DUSAGE_POINTS | D3DUSAGE_WRITEONLY,
-                                    PARTICLE_FVF, D3DPOOL_DEFAULT, &p->vertices);
+                                    PARTICLE_FVF, D3DPOOL_DEFAULT, &p->vertices, NULL);
     LoadTextureResource(IDR_TEX_FLARE, &p->texture);
     Particles_Update(p);
 }
@@ -154,7 +154,7 @@ void Particles_Update(Particles *p)
     }
 
     /* With no particles this locks "0 bytes", which means the whole buffer. */
-    p->vertices->lpVtbl->Lock(p->vertices, 0, p->visible * sizeof(ParticleVertex), &locked,
+    p->vertices->lpVtbl->Lock(p->vertices, 0, p->visible * sizeof(ParticleVertex), (void **)&locked,
                               D3DLOCK_DISCARD);
     memcpy(locked, out, p->visible * sizeof(ParticleVertex));
     p->vertices->lpVtbl->Unlock(p->vertices);

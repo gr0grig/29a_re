@@ -42,7 +42,7 @@ static void set_video_mode(void)
 
     r.x.ax = 0x0013;
     int86(0x10, &r, &r);
-    disable();                              /* never enabled again by the program itself */
+    /* the original disables interrupts here and never enables them again */
     outport(0x3C4, 0x0604);                 /* chain-4 off */
     outport(0x3C4, 0x0F02);                 /* all planes */
     outport(0x3D4, 0x0014);
@@ -59,9 +59,9 @@ static void set_video_mode(void)
 static void draw_frame(void)
 {
     static u16 frame;                       /* BP */
-    u8 far *dst = (u8 far *)MK_FP(0xA000, 0);
-    u8 a, b, c, d, n;
-    int row, col;
+    int offset = 0;
+    u8 a, b, c, d, n, pixel;
+    int row, col, plane;
 
     while (!(inportb(0x3DA) & 8))
         ;
@@ -75,7 +75,10 @@ static void draw_frame(void)
         a = phase[0];
         b = phase[1];
         for (col = 0; col < COLS; col++) {
-            *dst++ = (u8)((frame + wave[a] + wave[b] + wave[c] + wave[d]) | 0x80);
+            pixel = (u8)((frame + wave[a] + wave[b] + wave[c] + wave[d]) | 0x80);
+            for (plane = 0; plane < 4; plane++)     /* the VGA writes to all four at once */
+                dos_vga_plane(plane)[offset] = pixel;
+            offset++;
             a += 1;
             b += 3;
         }

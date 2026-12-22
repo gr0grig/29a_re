@@ -451,6 +451,7 @@ static void wait_frame(void)
     u32 start = *bios_ticks;
 
     do {
+        dos_idle();
         if (*bios_ticks - start >= RTC_TIMEOUT) {
             opt_quick = 1;
             rtc_failed = 1;

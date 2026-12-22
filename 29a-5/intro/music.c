@@ -28,13 +28,12 @@ static unsigned int memopen(char *name)
     return (unsigned int)f;
 }
 
-/* 00401310: also frees the data pointer although it is static (as in the MiniFMOD sample,
- * where it comes from a resource) */
+/* 00401310.  The original also frees the data pointer, although it is static (as in the MiniFMOD
+ * sample, where it comes from a resource); a modern heap ends the program for that. */
 static void memclose(unsigned int handle)
 {
     MemFile *f = (MemFile *)handle;
 
-    free((void *)f->data);
     free(f);
 }
 

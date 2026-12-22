@@ -113,7 +113,7 @@ void timer_wait(void)
     union REGS r;
 
     while (!(*(volatile u8 *)&timer_flag & 0x80))
-        ;
+        dos_idle();
     r.x.ax = 0x8301;
     int86(0x15, &r, &r);
     timer_flag = 0;
@@ -155,8 +155,8 @@ u32 max_avail(void) { return farcoreleft(); }
 #include <malloc.h>
 u32 mem_avail(void) { return (u32)_memavl(); }
 u32 max_avail(void) { return (u32)_memmax(); }
-#else
-u32 mem_avail(void) { return 0x80000UL; }       /* host builds */
+#else                                           /* Win32: the size of a DOS PC is reported */
+u32 mem_avail(void) { return 0x80000UL; }
 u32 max_avail(void) { return 0x80000UL; }
 #endif
 

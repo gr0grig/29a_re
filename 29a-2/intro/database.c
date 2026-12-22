@@ -45,18 +45,16 @@ void CDatabase_Destruct(CDatabase *self)
     free(self->header);
 }
 
-/* 1acec - a missing or empty file becomes a new database */
+/* 1acec - the original makes a new database of a missing or empty file; this version only reads, because
+ * it opens the magazine's own file */
 int CDatabase_Open(CDatabase *self, const char *filename)
 {
     DbHeader *h = self->header;
     long size;
 
-    h->file = fopen(filename, "rb+");
-    if (!h->file) {
-        h->file = fopen(filename, "wb");
-        if (!h->file)
-            return Fail(self, DB_CANT_OPEN);
-    }
+    h->file = fopen(filename, "rb");
+    if (!h->file)
+        return Fail(self, DB_CANT_OPEN);
     if (fseek(h->file, 0, SEEK_END) != 0 || (size = ftell(h->file)) == -1)
         return Fail(self, DB_CANT_OPEN);
     fseek(h->file, 0, SEEK_SET);
@@ -65,14 +63,7 @@ int CDatabase_Open(CDatabase *self, const char *filename)
     memset(h->entries, 0, TABLE_BYTES);
 
     if (size == 0) {
-        h->magic = DB_MAGIC;
-        h->max_files = DB_MAX_FILES;
-        h->count = 0;
-        h->reserved1 = 0;
-        h->reserved2 = 0;
-        h->reserved3 = 0;
-        if (fwrite(h, DB_HEADER_SIZE, 1, h->file) != 1)
-            return Fail(self, DB_CANT_WRITE);
+        return Fail(self, DB_NOT_VALID);
     } else {
         int n = fread(h, DB_HEADER_SIZE, 1, h->file);
 

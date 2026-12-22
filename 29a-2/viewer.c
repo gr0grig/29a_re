@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "dos_compat.h"
+#include "../win32/port_files.h"
 
 /* ------------------------------------------------------------------------ */
 /* Turbo Pascal 7 run-time library: used, not reconstructed (see README)      */
@@ -54,9 +55,6 @@ typedef struct { u16 ax, bx, cx, dx, bp, si, di, ds, es, flags; } Registers;
 extern void tp_Intr(u8 num, Registers *r);
 extern void tp_GetTime(u16 *h, u16 *m, u16 *s, u16 *s100);
 extern int  tp_FileExists(const char *path); /* FindFirst(path, Archive, sr); DosError = 0 */
-extern void tp_SwapVectors(void);
-extern void tp_Exec(const char *path, const char *cmdline);
-extern u16  tp_DosExitCode(void);
 
 /* System unit, segment 142b */
 extern void far *tp_GetMem(u16 size);
@@ -126,11 +124,8 @@ typedef struct {
     long offset, size;
 } HiddenFile;
 
-static const HiddenFile hidden_gate   = {  7028L, 5785L };  /* .EXE that guards the secret part (data/gate_game.c) */
-static const HiddenFile hidden_saver  = { 16472L,  301L };  /* .COM screen saver (data/cosmos.c) */
 static const HiddenFile hidden_text   = { 12813L, 3659L };  /* secret article */
 static const HiddenFile hidden_ansi   = { 12813L,    0L };  /* not used in this issue */
-static const HiddenFile hidden_extra  = { 12813L,    0L };  /* not used in this issue */
 
 /* colour table, DS:03d5; attributes are built as (background << 4) + foreground */
 static const struct {
@@ -400,11 +395,15 @@ static void extract_hidden(long offset, long size)
     if (out) fclose(out);
 }
 
-static void run_temp_file(void)
+/* The original extracts a DOS program and executes it; here these are programs of the same build. */
+static int run_program(const char *exe_name)
 {
-    tp_SwapVectors();
-    tp_Exec(TEMP_FILE, "");
-    tp_SwapVectors();
+    int exit_code;
+
+    dos_hide_window(1);
+    exit_code = port_run_program(exe_name, "");
+    dos_hide_window(0);
+    return exit_code;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -494,10 +493,9 @@ static void restore_background(void);
 static void run_screen_saver(void)
 {
     while (mouse_left)
-        ;
+        dos_idle();
     mouse_hide();
-    extract_hidden(hidden_saver.offset, hidden_saver.size);
-    run_temp_file();
+    run_program("saver.exe");
 
     hide_cursor();
     restore_background();
@@ -896,7 +894,7 @@ static void show_help(void)
     int i;
 
     while (mouse_left)
-        ;
+        dos_idle();
     mouse_hide();
     for (i = SPLIT_STATUS; i >= SPLIT_HELP; i--) {
         if (i % 3 == 0)
@@ -904,7 +902,7 @@ static void show_help(void)
         set_split((u8)i);
     }
     while ((scan_code == (SC_F1 | SC_RELEASE) || scan_code == SC_F1) && !mouse_left)
-        ;
+        dos_idle();
     for (i = SPLIT_HELP; i <= SPLIT_STATUS; i++) {
         set_split((u8)i);
         if (i % 5 == 0)
@@ -921,7 +919,7 @@ static void show_boss_screen(void)
     u16 saved_line;
 
     while (mouse_left)
-        ;
+        dos_idle();
     mouse_hide();
     set_split(SPLIT_NONE);
     saved = (u8 far *)tp_GetMem(SCREEN_BYTES);
@@ -931,7 +929,7 @@ static void show_boss_screen(void)
     scroll_line = 0;
     show_scroll_position();
     while ((scan_code == SC_B || scan_code == (SC_B | SC_RELEASE)) && !mouse_left)
-        ;
+        dos_idle();
     memmove(VRAM(0), saved, SCREEN_BYTES);
     scroll_line = saved_line;
     show_scroll_position();
@@ -939,7 +937,7 @@ static void show_boss_screen(void)
     set_split(SPLIT_STATUS);
     mouse_show();
     while (mouse_left)
-        ;
+        dos_idle();
     scan_code = 0;
 }
 
@@ -967,19 +965,30 @@ static void click_status_bar(u16 col)
             scroll_down(4);
 }
 
+/* The effects by their place in 29ADATA3.DAT, where the original extracts them from (see payloads/). */
+static const struct { long offset; const char *program; } payload_program[] = {
+    {    0L, "payload_dementia.exe" },
+    {  977L, "payload_ssr.exe" },
+    { 2784L, "payload_elvira.exe" },
+    { 3369L, "payload_sucksexee.exe" },
+    { 3559L, "payload_anti_eta.exe" },
+    { 6151L, "payload_redcode.exe" }
+};
+
 /*
  * G key: runs the effect ("payload") that belongs to the selected article.  The programs are
- * stand-alone screen effects cut out of the described viruses; the browser only
- * unpacks the file and executes it.  Items without one just beep.
+ * stand-alone screen effects cut out of the described viruses.  Items without one just beep.
  */
 static void run_payload(void)
 {
     const MenuItem *item = &menus[cur_menu - 1].items[cur_item[cur_menu] - 1];
+    int i;
 
     if (item->payload_size != 0 && password_pos <= PASSWORD_LEN) {
         mouse_hide();
-        extract_hidden(item->payload_offset, item->payload_size);
-        run_temp_file();
+        for (i = 0; i < sizeof payload_program / sizeof payload_program[0]; i++)
+            if (payload_program[i].offset == item->payload_offset)
+                run_program(payload_program[i].program);
         flush_keyboard();
         mouse_show();
         tp_ClrScr();
@@ -1010,6 +1019,7 @@ static void view_article(const char *name)
     mouse_goto(0, 0);
 
     do {
+        dos_idle();
         if (mouse_moved) {
             /* keep the pointer on row 0: VRAM screen 0 is the status bar */
             if (mouse_y >= 8)
@@ -1059,7 +1069,7 @@ static void view_article(const char *name)
         case SC_U:
             uudecode_article(name);
             while (mouse_left)
-                ;
+                dos_idle();
             scan_code = 0;
             break;
         case SC_G:
@@ -1330,16 +1340,17 @@ static void animate_keyboard_leds(void)
  */
 static void secret_part(void)
 {
+    int exit_code;
+
     mouse_hide();
     password_pos = 1;
-    extract_hidden(hidden_gate.offset, hidden_gate.size);
     tp_TextAttr = 0x07;
     tp_ClrScr();
     tp_GotoXY(20, 20);
-    run_temp_file();
+    exit_code = run_program("gate_game.exe");
     hide_cursor();
 
-    if (tp_DosExitCode() == 1) {
+    if (exit_code == 1) {
         flush_keyboard();
         if (hidden_ansi.size != 0) {
             extract_hidden(hidden_ansi.offset, hidden_ansi.size);
@@ -1347,11 +1358,6 @@ static void secret_part(void)
             animate_keyboard_leds();
         }
         flush_keyboard();
-        if (hidden_extra.size != 0) {
-            extract_hidden(hidden_extra.offset, hidden_extra.size);
-            run_temp_file();
-            hide_cursor();
-        }
         if (hidden_text.size != 0) {
             extract_hidden(hidden_text.offset, hidden_text.size);
             view_article(TEMP_FILE);

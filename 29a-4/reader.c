@@ -19,6 +19,8 @@
 #include <string.h>
 #include <time.h>
 #include "xaudio_api.h"
+#include "../win32/console_win32.h"
+#include "../win32/port_files.h"
 
 #define ISSUE_TITLE    "29A zine issue #4"
 #define SONG_FILE      "SONG.MP3"
@@ -112,17 +114,11 @@ static int      menu_level;                     /* 00461eb8 */
 static int       loading_phase;                 /* 00461ebc */
 static CHAR_INFO ansi_screen[SCREEN_CELLS];     /* 00461ec0 */
 static CHAR_INFO screen[SCREEN_CELLS];          /* 00465d40: composed here, then copied */
-static HANDLE    console_in;                    /* 00469d24 */
-static HANDLE    console_a, console_b;          /* 00469d28, 00469d2c */
 static HANDLE   *back_console;                  /* 00469d30 */
-static HWND      console_window;                /* 00469d00 */
 static HANDLE    input_thread;                  /* 00469d20 */
 static int       ansi_size;                     /* 00469d5c */
 
 /* ---- others ---- */
-static HKEY  console_key;                       /* 00469d38 */
-static DWORD old_full_screen, old_window_size, old_buffer_size;    /* 00469d18, 14, 10 */
-static DWORD size_full_screen, size_window_size, size_buffer_size; /* 00469d0c, 08, 04 */
 static volatile int volume_changed;             /* 00469d1c */
 static XA_Player **player;                      /* 00469d34 */
 static int   secret_state;                      /* 00469d3c */
@@ -1230,19 +1226,19 @@ static void on_quiz_input(const INPUT_RECORD *input)
     }
 }
 
-/* 00404190.  WaitForSingleObject with timeout 0: this thread is a busy loop. */
+/* 00404190 */
 static DWORD WINAPI input_loop(LPVOID unused)
 {
     INPUT_RECORD input;
-    DWORD count;
 
     (void)unused;
     while (running) {
-        if (WaitForSingleObject(console_in, 0) != WAIT_OBJECT_0)
+        if (!console_read(&input, 100))
             continue;
-        ReadConsoleInputA(console_in, &input, 1, &count);
-        if (count != 1)
-            continue;
+        if (input.EventType == FOCUS_EVENT) {       /* the window was closed */
+            running = 0;
+            break;
+        }
         if (secret_state == SECRET_QUIZ)
             on_quiz_input(&input);
         else if (!in_article)
@@ -1256,49 +1252,6 @@ static DWORD WINAPI input_loop(LPVOID unused)
 /* ------------------------------------------------------------------ */
 /* console, music, options                                            */
 /* ------------------------------------------------------------------ */
-
-/* 00403670 */
-static BOOL clear_console(HANDLE console, WORD attr)
-{
-    COORD origin = { 0, 0 };
-    DWORD done;
-
-    return FillConsoleOutputAttribute(console, attr, SCREEN_CELLS, origin, &done) && done == SCREEN_CELLS &&
-           FillConsoleOutputCharacterA(console, ' ', SCREEN_CELLS, origin, &done) && done == SCREEN_CELLS;
-}
-
-/* inlined for each of the two buffers */
-static BOOL setup_buffer(HANDLE console)
-{
-    CONSOLE_CURSOR_INFO cursor = { 100, FALSE };
-    CONSOLE_SCREEN_BUFFER_INFO info;
-    COORD size = { SCREEN_W, SCREEN_H };
-
-    return SetConsoleCursorInfo(console, &cursor) &&
-           SetConsoleScreenBufferSize(console, size) &&
-           GetConsoleScreenBufferInfo(console, &info) &&
-           SetConsoleWindowInfo(console, TRUE, &info.srWindow) &&
-           clear_console(console, 7);
-}
-
-/* 00402860 */
-static BOOL open_console(void)
-{
-    if (!AllocConsole())
-        return FALSE;
-    console_in = GetStdHandle(STD_INPUT_HANDLE);
-    if (console_in != INVALID_HANDLE_VALUE &&
-        (console_a = GetStdHandle(STD_OUTPUT_HANDLE)) != INVALID_HANDLE_VALUE &&
-        SetConsoleMode(console_in, ENABLE_PROCESSED_INPUT | (mouse_on ? ENABLE_MOUSE_INPUT : 0)) &&
-        SetConsoleTitleA(ISSUE_TITLE) &&
-        setup_buffer(console_a) &&
-        (console_b = CreateConsoleScreenBuffer(GENERIC_READ | GENERIC_WRITE, 0, NULL,
-                                               CONSOLE_TEXTMODE_BUFFER, NULL)) != INVALID_HANDLE_VALUE &&
-        setup_buffer(console_b))
-        return TRUE;
-    FreeConsole();
-    return FALSE;
-}
 
 static void send_volume(void)
 {
@@ -1355,13 +1308,13 @@ static void shut_down(void)
         if (*player != NULL)
             player_delete(*player);
     }
-    FreeConsole();
+    console_close();
 }
 
 /* 00402b50 */
 static void parse_options(const char *p)
 {
-    char option[16];                    /* sic: no length check, not initialised */
+    char option[16];
     char *out;
 
     option[0] = '\0';
@@ -1369,7 +1322,8 @@ static void parse_options(const char *p)
         if (*p == '-') {
             out = option;
             for (p++; *p != '\0' && *p != ' '; p++)
-                *out++ = *p;
+                if (out < option + sizeof option - 1)   /* no check in the original; a '-' in the path of */
+                    *out++ = *p;                        /* the program is taken for an option too */
             *out = '\0';
         }
         if (_stricmp(option, "music:on") == 0)      music_on = 1;
@@ -1381,58 +1335,15 @@ static void parse_options(const char *p)
         if (_stricmp(option, "srccolor:off") == 0)  source_color_on = 0;
         if (_stricmp(option, "srccolor:on") == 0)   source_color_on = 1;
         if (_strnicmp(option, "volume:", 7) == 0)   volume = atoi(option + 7);
-        p++;                            /* sic: steps over the NUL after a last option */
+        if (*p != '\0')                 /* the original steps over the NUL after a last option */
+            p++;
     }
 }
 
-/* One of the two DOS intros, chosen at random; waits for its end */
+/* One of the two intros, chosen at random; waits for its end */
 static void run_intro(void)
 {
-    char command[] = "INTRO1.COM";
-    STARTUPINFOA startup;
-    PROCESS_INFORMATION process;
-
-    ZeroMemory(&startup, sizeof startup);
-    startup.cb = sizeof startup;
-    if (GetTickCount() & 1)
-        command[5] = '2';
-    if (CreateProcessA(NULL, command, NULL, NULL, FALSE,
-                       CREATE_NEW_PROCESS_GROUP | CREATE_SEPARATE_WOW_VDM, NULL, NULL, &startup, &process))
-        WaitForSingleObject(process.hProcess, INFINITE);
-}
-
-static BOOL replace_dword(const char *name, DWORD value, DWORD *old, DWORD *size)
-{
-    DWORD type = REG_DWORD;
-
-    *size = sizeof(DWORD);
-    if (RegQueryValueExA(console_key, name, NULL, &type, (BYTE *)old, size) != ERROR_SUCCESS)
-        return FALSE;
-    RegSetValueExA(console_key, name, 0, type, (BYTE *)&value, *size);
-    return TRUE;
-}
-
-/* NT: make new consoles full screen 80x50 through HKCU\Console, restored at exit */
-static void set_console_defaults(void)
-{
-    if (RegOpenKeyExA(HKEY_CURRENT_USER, "Console", 0, KEY_ALL_ACCESS, &console_key) != ERROR_SUCCESS)
-        return;                         /* sic: console_key is not reset here */
-    if (!replace_dword("FullScreen", 1, &old_full_screen, &size_full_screen) ||
-        !replace_dword("WindowSize", 0x800050, &old_window_size, &size_window_size) ||
-        !replace_dword("ScreenBufferSize", 0x800050, &old_buffer_size, &size_buffer_size)) {
-        RegCloseKey(console_key);       /* values changed so far are not restored */
-        console_key = NULL;
-    }
-}
-
-static void restore_console_defaults(void)
-{
-    if (console_key == NULL)
-        return;
-    RegSetValueExA(console_key, "FullScreen", 0, REG_DWORD, (BYTE *)&old_full_screen, size_full_screen);
-    RegSetValueExA(console_key, "WindowSize", 0, REG_DWORD, (BYTE *)&old_window_size, size_window_size);
-    RegSetValueExA(console_key, "ScreenBufferSize", 0, REG_DWORD, (BYTE *)&old_buffer_size, size_buffer_size);
-    RegCloseKey(console_key);
+    port_run_program(GetTickCount() & 1 ? "intro2.exe" : "intro1.exe", "");
 }
 
 static void compose_menu_screen(void)
@@ -1470,52 +1381,26 @@ static void compose_menu_screen(void)
    question 4 is tested. */
 int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show)
 {
-    OSVERSIONINFOA os;
-    COORD size = { SCREEN_W, SCREEN_H }, origin = { 0, 0 };
-    SMALL_RECT region;
     DWORD thread_id;
-    int frame = 0;
 
     (void)instance; (void)previous; (void)command_line; (void)show;
-    os.dwOSVersionInfoSize = sizeof os;
-    if (!GetVersionExA(&os))
-        return -1;
+    port_enter_issue_folder();
     parse_options(GetCommandLineA());
     run_intro();
-    if (os.dwPlatformId == VER_PLATFORM_WIN32_NT)
-        set_console_defaults();
-    if (!open_console())
-        return -1;                      /* sic: the registry is not restored */
+    if (!console_open(ISSUE_TITLE, mouse_on))
+        return -1;
     if (music_on)
         start_music();
     if (!load_menus() || !load_ansi("CONFIG\\29A.ANS")) {
         shut_down();
         return -1;
     }
-    back_console = &console_b;
     srand((unsigned)time(NULL));
     input_thread = CreateThread(NULL, 0, input_loop, NULL, 0, &thread_id);
     if (input_thread == NULL) {
         shut_down();
         return -1;
     }
-    if (os.dwPlatformId == VER_PLATFORM_WIN32_NT && os.dwMajorVersion < 5) {
-        SetPriorityClass(GetCurrentProcess(), HIGH_PRIORITY_CLASS);
-        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_TIME_CRITICAL);
-        SetThreadPriority(input_thread, THREAD_PRIORITY_TIME_CRITICAL);
-    }
-    console_window = FindWindowA(NULL, ISSUE_TITLE);
-    if (console_window != NULL) {
-        ShowWindow(console_window, SW_SHOW);
-        SetFocus(console_window);
-    }
-    if (os.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS) {        /* Alt+Enter: full screen */
-        keybd_event(VK_MENU, 0x45, 0, 0);
-        keybd_event(VK_RETURN, 0x45, 0, 0);
-        keybd_event(VK_RETURN, 0x45, KEYEVENTF_KEYUP, 0);
-        keybd_event(VK_MENU, 0x45, KEYEVENTF_KEYUP, 0);
-    }
-
     while (running) {
         if (volume_changed)
             update_music();
@@ -1530,22 +1415,11 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
             draw_help();
         if (loading)
             draw_loading();
-        region.Left = 0;
-        region.Top = 0;
-        region.Right = SCREEN_W - 1;
-        region.Bottom = SCREEN_H - 1;
-        WriteConsoleOutputA(*back_console, screen, size, origin, &region);
-        SetConsoleActiveScreenBuffer(*back_console);
-        if (++frame == 1) {
-            back_console = &console_a;
-        } else {
-            frame = 0;
-            back_console = &console_b;
-        }
+        console_show(screen);
+        Sleep(20);                      /* the original draws as fast as it can */
     }
     WaitForSingleObject(input_thread, INFINITE);
     CloseHandle(input_thread);
     shut_down();
-    restore_console_defaults();
     return 0;
 }

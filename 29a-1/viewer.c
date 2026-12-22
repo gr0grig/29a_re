@@ -17,6 +17,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "dos_compat.h"
+#include "../win32/port_files.h"
 
 /* ------------------------------------------------------------------------ */
 /* Turbo Pascal 7 run-time library: used, not reconstructed (see README)      */
@@ -50,8 +51,6 @@ typedef struct { u16 ax, bx, cx, dx, bp, si, di, ds, es, flags; } Registers;
 extern void tp_Intr(u8 num, Registers *r);
 extern void tp_GetTime(u16 *h, u16 *m, u16 *s, u16 *s100);
 extern int  tp_FileExists(const char *path); /* FindFirst(path, Archive, sr); DosError = 0 */
-extern void tp_SwapVectors(void);
-extern void tp_Exec(const char *path, const char *cmdline);
 
 /* System unit, segment 13d1 */
 extern void far *tp_GetMem(u16 size);
@@ -413,38 +412,19 @@ static void draw_menu_bar(void);
 static void draw_box(void);
 static void restore_background(void);
 
-#define SAVER_FROM_END  0x0F95L             /* position in 29ADATA1.DAT, from its end */
-#define SAVER_SIZE      0x0A0B
-
 /*
- * 1000:0413  Runs the screen saver: a .COM program hidden behind the intro in 29ADATA1.DAT
- * (data/plasma.c).
- * It is copied to 29Adata4.dat, executed and erased.
+ * 1000:0413  Runs the screen saver.  The original copies a .COM program hidden behind the intro in
+ * 29ADATA1.DAT to 29Adata4.dat and executes that; here it is a program of its own, built from
+ * data/plasma.c.
  */
 static void run_screen_saver(void)
 {
-    FILE *in, *out;
-    void far *buf;
-
     while (mouse_left)
-        ;
+        dos_idle();
     mouse_hide();
-    buf = tp_GetMem(READ_BUF);
-    in = fopen("29Adata1.dat", "rb");
-    out = fopen("29Adata4.dat", "wb");
-    if (in && out) {                        /* the original does not check */
-        fseek(in, file_size(in) - SAVER_FROM_END, SEEK_SET);
-        fread(buf, 1, SAVER_SIZE, in);
-        fwrite(buf, 1, SAVER_SIZE, out);
-    }
-    if (in) fclose(in);
-    if (out) fclose(out);
-
-    tp_SwapVectors();
-    tp_Exec("29Adata4.dat", "");
-    tp_SwapVectors();
-    remove("29Adata4.dat");
-    tp_FreeMem(buf, READ_BUF);
+    dos_hide_window(1);
+    port_run_program("saver.exe", "");
+    dos_hide_window(0);
 
     hide_cursor();
     restore_background();
@@ -801,7 +781,7 @@ static void show_help(void)
     int i;
 
     while (mouse_left)
-        ;
+        dos_idle();
     mouse_hide();
     for (i = SPLIT_STATUS; i >= SPLIT_HELP; i--) {
         if (i % 3 == 0)
@@ -809,7 +789,7 @@ static void show_help(void)
         set_split((u8)i);
     }
     while ((scan_code == (SC_F1 | SC_RELEASE) || scan_code == SC_F1) && !mouse_left)
-        ;
+        dos_idle();
     for (i = SPLIT_HELP; i <= SPLIT_STATUS; i++) {
         set_split((u8)i);
         if (i % 5 == 0)
@@ -826,7 +806,7 @@ static void show_boss_screen(void)
     u16 saved_line;
 
     while (mouse_left)
-        ;
+        dos_idle();
     mouse_hide();
     set_split(SPLIT_NONE);
     saved = (u8 far *)tp_GetMem(SCREEN_BYTES);
@@ -836,7 +816,7 @@ static void show_boss_screen(void)
     scroll_line = 0;
     show_scroll_position();
     while ((scan_code == SC_B || scan_code == (SC_B | SC_RELEASE)) && !mouse_left)
-        ;
+        dos_idle();
     memmove(VRAM(0), saved, SCREEN_BYTES);
     scroll_line = saved_line;
     show_scroll_position();
@@ -844,7 +824,7 @@ static void show_boss_screen(void)
     set_split(SPLIT_STATUS);
     mouse_show();
     while (mouse_left)
-        ;
+        dos_idle();
     scan_code = 0;
 }
 
@@ -885,6 +865,7 @@ static void view_article(const char *name)
     mouse_goto(0, 0);
 
     do {
+        dos_idle();
         if (mouse_moved) {
             /* keep the pointer on row 0: VRAM screen 0 is the status bar */
             if (mouse_y >= 8)
@@ -932,7 +913,7 @@ static void view_article(const char *name)
         case SC_U:
             uudecode_article(name);
             while (mouse_left)
-                ;
+                dos_idle();
             scan_code = 0;
             break;
         }
@@ -957,7 +938,6 @@ static void view_article(const char *name)
 
 #define SECRET_ANSI_FROM_END 0xB905L        /* position in 29ADATA3.DAT, from its end */
 #define SECRET_ANSI_SIZE     0x7B28
-#define GATE_FROM_END        0x058AL        /* position in 29ADATA1.DAT, from its end */
 
 /* 1000:17ab  Reads the (still encrypted) ANSI animation. */
 static void load_secret_ansi(u8 far **buf, u16 *size)
@@ -974,18 +954,8 @@ static void load_secret_ansi(u8 far **buf, u16 *size)
     fclose(f);
 }
 
-/*
- * 1000:182a  Calls a .COM image loaded at segment:0100.  The program returns with RETF and a
- * result in AL.  The original pushes its own return address, loads DS and ES with the
- * segment, clears the general registers (BP too) and "returns" into the image; the
- * stack stays that of the browser.
- */
-static u8 call_com_image(u16 segment)
-{
-    u8 (far *entry)(void) = (u8 (far *)(void))MK_FP(segment, 0x0100);
-
-    return entry();
-}
+/* 1000:182a  The original decrypts and calls a .COM image here; now data/jackpot.c is linked in. */
+extern int jackpot(void);
 
 /* FIFO of ANSI parameters: a linked list of 5-byte heap blocks */
 typedef struct ParamNode {
@@ -1221,28 +1191,18 @@ static void animate_keyboard_leds(void)
  */
 static void secret_part(void)
 {
-    FILE *f;
     u8 far *image;
     u8 far *ansi;
     u16 size;
 
     mouse_hide();
     password_pos = 1;
-    f = fopen("29Adata1.dat", "rb");
-    if (f == NULL)
-        return;                             /* the mouse pointer stays hidden */
-    fseek(f, file_size(f) - GATE_FROM_END, SEEK_SET);
-    image = (u8 far *)tp_GetMem(0xFFFF);
-    size = (u16)fread(image + 0x100, 1, 0xFA00, f);
-    decrypt(image, 0x100, size);
-    fclose(f);
-
     tp_TextAttr = 0x07;
     tp_ClrScr();
     tp_GotoXY(20, 20);
-    if (call_com_image((u16)FP_SEG(image)) == 0) {      /* jackpot */
+    if (jackpot() == 0) {
         while (!tp_KeyPressed())
-            ;
+            dos_idle();
         flush_keyboard();
 
         load_secret_ansi(&ansi, &size);     /* the first block is never released */
@@ -1252,29 +1212,20 @@ static void secret_part(void)
         animate_keyboard_leds();
         flush_keyboard();
 
-        f = fopen("secret.bin", "rb");
-        if (f != NULL) {
-            tp_TextAttr = 0x07;
-            tp_ClrScr();
-            tp_GotoXY(20, 20);
-            size = (u16)fread(image + 0x100, 1, 0xFA00, f);
-            decrypt(image, 0x100, size);
-            fclose(f);
-            call_com_image((u16)FP_SEG(image));
-        }
+        tp_FreeMem(image, 0xFFFF);
+        /* the original could also run a DOS program SECRET.BIN here; it was never distributed */
 
         decrypt_article = TRUE_;
         view_article("secret.txt");
         decrypt_article = FALSE_;
     } else {
         while (!tp_KeyPressed())
-            ;
+            dos_idle();
         flush_keyboard();
     }
     restore_background();
     draw_menu_bar();
     draw_box();
-    tp_FreeMem(image, 0xFFFF);
     mouse_show();
 }
 

@@ -1,10 +1,10 @@
-/* main.c - 29A issue #7 intro (Direct3D 8, 640x480 full screen).
+/* main.c - 29A issue #7 intro (Direct3D 9, 640x480 in a window; /f: full screen).
  *
- * Two camera flights.  The first goes along the solid letters "29A#7", rises above them and dives
+ * Two camera flights.   The first goes along the solid letters "29A#7", rises above them and dives
  * down through them; when the camera gets below y = 0 the second model is loaded, a room with
  * desk, computer, TV and bed, lit by four candles.  The names of the group fade in and out on
  * top.  The program ends after the second flight (2687 frames, about 45 seconds) or when the
- * window is closed; no key ends it. */
+ * window is closed; ESC ends it too, in the original no key does. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -54,8 +54,13 @@ static LRESULT Window_HandleMessage(HWND hwnd, UINT msg, WPARAM wparam, LPARAM l
         return 0;
     case WM_KEYDOWN:
         switch (wparam) {
+        case VK_ESCAPE:
+            DestroyWindow(hwnd);
+            return 0;
         case VK_SPACE:
-            f = fopen("c:\\cam.h", "a");
+            f = fopen("cam.h", "a");            /* c:\cam.h in the original */
+            if (f == NULL)
+                break;
             fprintf(f, "%ff,%ff,%ff,%ff,%ff,%ff,\n",
                     g_camera_eye.x, g_camera_eye.y, g_camera_eye.z,
                     g_camera_target.x, g_camera_target.y, g_camera_target.z);
@@ -134,7 +139,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmdline, int show)
         }
     };
     const CameraKey *k0, *k1, *k2, *k3;
-    IDirect3DDevice8 *dev;
+    IDirect3DDevice9 *dev;
     D3DLOCKED_RECT rect;
     DWORD *row;
     POINT cursor;
@@ -142,15 +147,16 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmdline, int show)
     int   key = 0, scene = 0;
     int   x, y, r, g, b;
 
-    (void)instance; (void)prev; (void)cmdline; (void)show;
+    (void)instance; (void)prev; (void)show;
+    SetProcessDPIAware();
 
     g_display   = Display_Create();
     g_lights    = Lights_Create();
     g_engine    = Engine_Create();
     g_particles = Particles_Create();
     g_window    = Window_Create("klasse_x", WindowProc);
-    Display_SetWindow(g_display, Window_Open(g_window, "29a#7 intro", 640, 510));
-    Display_Init(g_display, TRUE);
+    Display_SetWindow(g_display, Window_Open(g_window, "29a#7 intro", 640, 480));
+    Display_Init(g_display, (BYTE)(strstr(cmdline, "/f") != NULL));
     ShowCursor(FALSE);
 
     if (Engine_Init(g_engine) && Display_IsReady(g_display)) {
@@ -158,7 +164,7 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE prev, LPSTR cmdline, int show)
 
         dev = g_engine->device;
         dev->lpVtbl->CreateTexture(dev, NOISE_SIZE, NOISE_SIZE, 1, 0, D3DFMT_A8R8G8B8,
-                                   D3DPOOL_MANAGED, &g_engine->noise_tex);
+                                   D3DPOOL_MANAGED, &g_engine->noise_tex, NULL);
         g_engine->noise_tex->lpVtbl->LockRect(g_engine->noise_tex, 0, &rect, NULL, 0);
         row = (DWORD *)rect.pBits;
         for (y = 0; y < NOISE_SIZE; y++, row += rect.Pitch / 4) {

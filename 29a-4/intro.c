@@ -13,6 +13,7 @@
  * The programs differ in the palette and in the bolts only: jagged ones in
  * INTRO1, straight ones that fade out in INTRO2.  intro1.c / intro2.c select.
  */
+#include <string.h>
 #include "../common/dos_compat.h"
 
 #ifndef INTRO_VARIANT
@@ -41,6 +42,7 @@ static u16   random_b = 0x0034;         /* 05dd                                 
 static u16   point_count;               /* 0923                                 */
 static Point points[HEIGHT * 2 + WIDTH * 2 + 4];        /* 0925 */
 
+static u8 image_memory[0x10000], buffer_memory[0x10000];
 static u8 far *image;                   /* segment DS + 1000h */
 static u8 far *buffer;                  /* segment DS + 2000h */
 static u8 far *vga;                     /* segment A000h      */
@@ -280,7 +282,7 @@ static void draw_bolt(u16 x0, u16 y0, u16 x1, u16 y1, u8 color, u8 fade)
 /* 055c: blur, fade, clear the borders and show the picture */
 static void blur_and_show(void)
 {
-    u16 i, n, sum;
+    u16 i, sum;
 
     i = 0;
     do {
@@ -298,8 +300,8 @@ static void blur_and_show(void)
         buffer[i] = 0;
     /* sic: 0x500 dwords instead of 0x50; DI wraps, so besides the last line and
        the rest of the segment the first 3264 bytes are cleared too */
-    for (i = 63680U, n = 0; n < 0x500 * 4; n++, i++)
-        buffer[i] = 0;
+    memset(buffer + 63680U, 0, 0x10000UL - 63680U);
+    memset(buffer, 0, 0x500 * 4 - (0x10000UL - 63680U));
 
     wait_retrace();
     for (i = 0; i < 64000U; i++)
@@ -353,15 +355,11 @@ static void draw_bolts(void)
 int main(void)
 {
     union REGS r;
-    u16 i, data_segment;
+    u16 i;
 
-#if defined(__TURBOC__)
-    data_segment = _DS;
-#else
-    data_segment = FP_SEG((void far *)points);
-#endif
-    image = MK_FP(data_segment + 0x1000, 0);
-    buffer = MK_FP(data_segment + 0x2000, 0);
+    /* the original uses the memory 64 and 128 KB above its data segment */
+    image = image_memory;
+    buffer = buffer_memory;
     vga = MK_FP(0xa000, 0);
 
     load_image();

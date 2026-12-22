@@ -22,6 +22,7 @@
 #include "resource.h"
 #include "blowfish.h"
 #include "xaplayer.h"
+#include "../win32/port_files.h"
 
 #define WINDOW_CLASS   "Reader29AWndClass"
 #define ISSUE_TITLE    "29A issue #5"
@@ -66,7 +67,6 @@ static HWND       secret_mark;                  /* 0040fef0: static with bitmap 
 static SetLayeredWindowAttributes_t set_layered_attributes; /* 0040fef4 */
 static HINSTANCE  app_instance;                 /* 0040fef8 */
 static HMODULE    richedit_dll;                 /* 0040fefc */
-static OSVERSIONINFOA os_version;               /* 0040ff00 */
 static HPALETTE   bitmap_palette;               /* 0040ff94 */
 static char       ini_path[MAX_PATH + 20];      /* 0040ff9c */
 static WNDPROC    old_tree_proc;                /* 004100a0 */
@@ -443,7 +443,7 @@ static BOOL on_create(void)
     SendMessageA(tree_window, TVM_SETTEXTCOLOR, 0, RGB(255, 255, 255));
     SendMessageA(tree_window, TVM_SETLINECOLOR, 0, RGB(255, 255, 255));
     SendMessageA(tree_window, TVM_SETINSERTMARKCOLOR, 0, RGB(255, 255, 255));
-    old_tree_proc = (WNDPROC)SetWindowLongA(tree_window, GWL_WNDPROC, (LONG)tree_window_proc);
+    old_tree_proc = (WNDPROC)SetWindowLongPtrA(tree_window, GWLP_WNDPROC, (LONG_PTR)tree_window_proc);
 
     strcpy(edit_class, have_richedit20 ? "RichEdit20A" : "RichEdit");
     text_window = CreateWindowExA(0, edit_class, "", WS_CHILD | WS_VSCROLL | ES_READONLY | ES_MULTILINE,
@@ -618,7 +618,7 @@ static LRESULT CALLBACK main_window_proc(HWND window, UINT msg, WPARAM wparam, L
         PostQuitMessage(0);
         return 0;
     case WM_DESTROY:
-        SetWindowLongA(tree_window, GWL_WNDPROC, (LONG)old_tree_proc);
+        SetWindowLongPtrA(tree_window, GWLP_WNDPROC, (LONG_PTR)old_tree_proc);
         DeleteObject(background);
         DeleteObject(bitmap_palette);
         cleanup();
@@ -726,15 +726,13 @@ static BOOL create_main_window(HINSTANCE instance, int show)
     }
 
     set_layered_attributes = NULL;
-    if (os_version.dwPlatformId == VER_PLATFORM_WIN32_NT && os_version.dwMajorVersion > 4) {
-        user32_dll = GetModuleHandleA("USER32.DLL");
-        if (user32_dll != NULL)
-            set_layered_attributes = (SetLayeredWindowAttributes_t)
-                GetProcAddress(user32_dll, "SetLayeredWindowAttributes");
-        if (set_layered_attributes != NULL) {
-            SetWindowLongA(main_window, GWL_EXSTYLE, WS_EX_LAYERED);
-            set_layered_attributes(main_window, 0, 0, LWA_ALPHA);
-        }
+    user32_dll = GetModuleHandleA("USER32.DLL");
+    if (user32_dll != NULL)
+        set_layered_attributes = (SetLayeredWindowAttributes_t)
+            GetProcAddress(user32_dll, "SetLayeredWindowAttributes");
+    if (set_layered_attributes != NULL) {
+        SetWindowLongA(main_window, GWL_EXSTYLE, WS_EX_LAYERED);
+        set_layered_attributes(main_window, 0, 0, LWA_ALPHA);
     }
 
     icon.cbSize = NOTIFYICONDATAA_V1_SIZE;
@@ -758,14 +756,13 @@ int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, i
     MSG msg;
 
     (void)command_line; (void)show;
+    port_enter_issue_folder();
     if (previous != NULL)
         return 0;
     InitCommonControls();
     app_instance = instance;
     richedit_dll = NULL;
     music = NULL;
-    os_version.dwOSVersionInfoSize = sizeof os_version;
-    GetVersionExA(&os_version);
     register_class(instance);
     if (!create_main_window(instance, SW_SHOWNORMAL))
         return 0;

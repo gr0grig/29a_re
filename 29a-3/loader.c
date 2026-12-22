@@ -5,45 +5,38 @@
  *
  * Runs the intro (29ADATA1.DAT) unless "i" is given, then the viewer
  * (29ADATA2.DAT) with the menu script name in front of the user's arguments.
- * Both .DAT files are DOS executables.  Errors of Exec are ignored.
+ * Both .DAT files are DOS executables; in this build they are intro.exe and viewer.exe.  Errors of
+ * Exec are ignored.
  */
-#include <process.h>
+#include <windows.h>
+#include <stdlib.h>
 #include <string.h>
-#include "dos_compat.h"
-
-#ifdef _MSC_VER
-#define spawnl _spawnl
-#endif
+#include "../win32/port_files.h"
 
 static int run_intro = 1;               /* typed constant, DS:0002 */
 
-/*
- * 1010:0000 - Dos.Exec: INT 21h/4B00h with the command tail passed as is.
- * The original brackets each call with Dos.SwapVectors (1010:0099).
- */
-static int exec_program(const char *path, const char *tail)
-{
-    return (int)spawnl(P_WAIT, path, path, tail, (char *)0);
-}
-
 /* 1000:002e */
-int main(int argc, char **argv)
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show)
 {
     char tail[256], viewer_tail[300];
     int i;
 
+    (void)instance; (void)previous; (void)command_line; (void)show;
+    port_enter_issue_folder();
     /* the original copies the raw command tail from PSP:80h */
     tail[0] = 0;
-    for (i = 1; i < argc; i++) {
-        if (strcmp(argv[i], "i") == 0 || strcmp(argv[i], "I") == 0)
+    for (i = 1; i < __argc; i++) {
+        if (_stricmp(__argv[i], "i") == 0)
             run_intro = 0;
+        if (strlen(tail) + strlen(__argv[i]) + 2 > sizeof tail)
+            break;
         strcat(tail, " ");
-        strcat(tail, argv[i]);
+        strcat(tail, __argv[i]);
     }
     if (run_intro)
-        exec_program("29adata1.dat", tail);
-    strcpy(viewer_tail, " @29ADATA3.DAT ");
+        port_run_program("intro.exe", tail);
+    strcpy(viewer_tail, "@29ADATA3.DAT ");
     strcat(viewer_tail, tail);
-    exec_program("29ADATA2.DAT", viewer_tail);
+    port_run_program("viewer.exe", viewer_tail);
     return 0;
 }

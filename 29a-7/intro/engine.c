@@ -116,7 +116,7 @@ void Engine_Destroy(Engine *e)
 }
 
 /* 00401645 */
-BYTE Engine_SetDevice(Engine *e, IDirect3DDevice8 *device)
+BYTE Engine_SetDevice(Engine *e, IDirect3DDevice9 *device)
 {
     e->device = device;
     return TRUE;
@@ -174,7 +174,7 @@ static void Engine_UpdateTitles(Engine *e)
     if (g_title == TITLES_DONE)
         return;
 
-    e->titles_vb->lpVtbl->Lock(e->titles_vb, 0, 0, (BYTE **)&v, D3DLOCK_DISCARD);
+    e->titles_vb->lpVtbl->Lock(e->titles_vb, 0, 0, (void **)&v, D3DLOCK_DISCARD);
 
     g_title_level += g_title_fading ? -2 : 2;
     if (g_title_level == 254 && g_title != TITLES_WAIT)
@@ -191,7 +191,6 @@ static void Engine_UpdateTitles(Engine *e)
     x1 = x0 + (right - left);
     u0 = (float)(left / TITLES_TEX_W);
     u1 = (float)(right / TITLES_TEX_W);
-    printf("tc: %f ... %f\n", u0, u1);
 
     if (g_title != TITLES_WAIT) {
         color = D3DCOLOR_XRGB(g_title_level, g_title_level, g_title_level);
@@ -211,10 +210,10 @@ static void Engine_UpdateTitles(Engine *e)
             color = D3DCOLOR_XRGB(g_title_level / 2, g_title_level / 2, g_title_level / 2);
         put_quad(v, 569.0f, 465.0f, 631.0f, 477.0f, color,
                  1023 / 2048.0f, 1 / 30.0f, 1095 / 2048.0f, 0.4f, 1);
-        /* The original has the Unlock inside this block, so from the fifth name on the buffer
-         * is locked again and again without being unlocked. */
-        e->titles_vb->lpVtbl->Unlock(e->titles_vb);
     }
+    /* The original has the Unlock inside the block above, so from the fifth name on the buffer is locked
+     * again and again without being unlocked; Direct3D 9 does not draw from such a buffer. */
+    e->titles_vb->lpVtbl->Unlock(e->titles_vb);
 }
 
 /* 00402257: every fourth frame each of the 4x4 screen tiles gets another random piece of the
@@ -227,7 +226,7 @@ static void Engine_UpdateNoise(Engine *e)
 
     if (++g_noise_frame % 4 != 0)
         return;
-    e->noise_vb->lpVtbl->Lock(e->noise_vb, 0, 0, (BYTE **)&v, D3DLOCK_DISCARD);
+    e->noise_vb->lpVtbl->Lock(e->noise_vb, 0, 0, (void **)&v, D3DLOCK_DISCARD);
     for (col = 0; col < NOISE_COLS; col++) {
         for (row = 0; row < NOISE_ROWS; row++) {
             tu = (float)(rand() % 1024 * (0.6875 / 1024));      /* 1 - 160/512 */
@@ -244,7 +243,7 @@ static void Engine_UpdateNoise(Engine *e)
 /* 004013d7 */
 void Engine_RenderFrame(Engine *e)
 {
-    IDirect3DDevice8 *dev;
+    IDirect3DDevice9 *dev;
     LARGE_INTEGER start, now, freq;
 
     QueryPerformanceCounter(&start);
@@ -263,9 +262,9 @@ void Engine_RenderFrame(Engine *e)
     /* the model */
     dev->lpVtbl->SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
     dev->lpVtbl->SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    dev->lpVtbl->SetTexture(dev, 0, e->scene_tex);
-    dev->lpVtbl->SetVertexShader(dev, SCENE_FVF);
-    dev->lpVtbl->SetStreamSource(dev, 0, e->scene_vb, sizeof(SceneVertex));
+    dev->lpVtbl->SetTexture(dev, 0, (IDirect3DBaseTexture9 *)e->scene_tex);
+    dev->lpVtbl->SetFVF(dev, SCENE_FVF);
+    dev->lpVtbl->SetStreamSource(dev, 0, e->scene_vb, 0, sizeof(SceneVertex));
     dev->lpVtbl->DrawPrimitive(dev, D3DPT_TRIANGLELIST, 0, e->triangle_count);
 
     /* everything else is additive */
@@ -276,29 +275,30 @@ void Engine_RenderFrame(Engine *e)
 
     if (g_title != TITLES_DONE) {
         dev->lpVtbl->SetRenderState(dev, D3DRS_ZENABLE, FALSE);
-        dev->lpVtbl->SetTexture(dev, 0, e->titles_tex);
-        dev->lpVtbl->SetVertexShader(dev, FLAT_FVF);
-        dev->lpVtbl->SetStreamSource(dev, 0, e->titles_vb, sizeof(FlatVertex));
+        dev->lpVtbl->SetTexture(dev, 0, (IDirect3DBaseTexture9 *)e->titles_tex);
+        dev->lpVtbl->SetFVF(dev, FLAT_FVF);
+        dev->lpVtbl->SetStreamSource(dev, 0, e->titles_vb, 0, sizeof(FlatVertex));
         dev->lpVtbl->DrawPrimitive(dev, D3DPT_TRIANGLELIST, 0, TITLE_VERTICES / 3);
         dev->lpVtbl->SetRenderState(dev, D3DRS_ZENABLE, TRUE);
     }
 
     /* film grain */
-    dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_MAGFILTER, D3DTEXF_POINT);
-    dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_MINFILTER, D3DTEXF_POINT);
+    dev->lpVtbl->SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_POINT);
+    dev->lpVtbl->SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_POINT);
     dev->lpVtbl->SetRenderState(dev, D3DRS_ZENABLE, FALSE);
-    dev->lpVtbl->SetTexture(dev, 0, e->noise_tex);
-    dev->lpVtbl->SetVertexShader(dev, FLAT_FVF);
-    dev->lpVtbl->SetStreamSource(dev, 0, e->noise_vb, sizeof(FlatVertex));
+    dev->lpVtbl->SetTexture(dev, 0, (IDirect3DBaseTexture9 *)e->noise_tex);
+    dev->lpVtbl->SetFVF(dev, FLAT_FVF);
+    dev->lpVtbl->SetStreamSource(dev, 0, e->noise_vb, 0, sizeof(FlatVertex));
     dev->lpVtbl->DrawPrimitive(dev, D3DPT_TRIANGLELIST, 0, NOISE_VERTICES / 3);
     dev->lpVtbl->SetRenderState(dev, D3DRS_ZENABLE, TRUE);
-    dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-    dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+    dev->lpVtbl->SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    dev->lpVtbl->SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
 
     dev->lpVtbl->EndScene(dev);
     dev->lpVtbl->Present(dev, NULL, NULL, NULL, NULL);
 
-    do {                                        /* busy wait: at most 60 frames per second */
+    do {                                        /* at most 60 frames per second */
+        Sleep(0);
         QueryPerformanceCounter(&now);
     } while ((double)(now.QuadPart - start.QuadPart) / (double)freq.QuadPart < 1 / 60.0f);
 }
@@ -308,30 +308,30 @@ void Engine_RenderFrame(Engine *e)
 /* 00401651: buffers and the render states that stay constant */
 BYTE Engine_Init(Engine *e)
 {
-    IDirect3DDevice8 *dev = e->device;
+    IDirect3DDevice9 *dev = e->device;
     const DWORD usage = D3DUSAGE_DYNAMIC | D3DUSAGE_WRITEONLY;
 
     if (dev == NULL)
         return FALSE;
     if (FAILED(dev->lpVtbl->CreateVertexBuffer(dev, TITLE_VERTICES * sizeof(FlatVertex), usage,
-                                               FLAT_FVF, D3DPOOL_DEFAULT, &e->titles_vb)))
+                                               FLAT_FVF, D3DPOOL_DEFAULT, &e->titles_vb, NULL)))
         return FALSE;
     if (FAILED(dev->lpVtbl->CreateVertexBuffer(dev, NOISE_VERTICES * sizeof(FlatVertex), usage,
-                                               FLAT_FVF, D3DPOOL_DEFAULT, &e->noise_vb)))
+                                               FLAT_FVF, D3DPOOL_DEFAULT, &e->noise_vb, NULL)))
         return FALSE;
     if (FAILED(dev->lpVtbl->CreateVertexBuffer(dev, SCENE_VERTICES * sizeof(SceneVertex), usage,
-                                               SCENE_FVF, D3DPOOL_DEFAULT, &e->scene_vb)))
+                                               SCENE_FVF, D3DPOOL_DEFAULT, &e->scene_vb, NULL)))
         return FALSE;
 
-    dev->lpVtbl->SetVertexShader(dev, SCENE_FVF);
+    dev->lpVtbl->SetFVF(dev, SCENE_FVF);
     dev->lpVtbl->SetRenderState(dev, D3DRS_CULLMODE, D3DCULL_CCW);
     dev->lpVtbl->SetRenderState(dev, D3DRS_ZENABLE, TRUE);
     dev->lpVtbl->SetRenderState(dev, D3DRS_CLIPPING, TRUE);
     dev->lpVtbl->SetRenderState(dev, D3DRS_ALPHABLENDENABLE, TRUE);
     dev->lpVtbl->SetRenderState(dev, D3DRS_SRCBLEND, D3DBLEND_SRCALPHA);
     dev->lpVtbl->SetRenderState(dev, D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA);
-    dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_MAGFILTER, D3DTEXF_LINEAR);
-    dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_MINFILTER, D3DTEXF_LINEAR);
+    dev->lpVtbl->SetSamplerState(dev, 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR);
+    dev->lpVtbl->SetSamplerState(dev, 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR);
     dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_COLOROP, D3DTOP_MODULATE);
     dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_COLORARG1, D3DTA_TEXTURE);
     dev->lpVtbl->SetTextureStageState(dev, 0, D3DTSS_COLORARG2, D3DTA_DIFFUSE);
@@ -390,25 +390,25 @@ BYTE Engine_LoadModel(Engine *e, WORD resource_id)
 {
     BYTE *vertices;
 
-    e->scene_vb->lpVtbl->Lock(e->scene_vb, 0, 0, &vertices, D3DLOCK_DISCARD);
+    e->scene_vb->lpVtbl->Lock(e->scene_vb, 0, 0, (void **)&vertices, D3DLOCK_DISCARD);
     Engine_ReadModel(e, (SceneVertex *)vertices, resource_id);
     e->scene_vb->lpVtbl->Unlock(e->scene_vb);
-    e->device->lpVtbl->SetTexture(e->device, 0, e->scene_tex);
+    e->device->lpVtbl->SetTexture(e->device, 0, (IDirect3DBaseTexture9 *)e->scene_tex);
     return TRUE;
 }
 
 /* 0040299d: uncompressed 24-bit TGA; rows are copied in file order */
-BYTE LoadTextureResource(WORD resource_id, IDirect3DTexture8 **texture)
+BYTE LoadTextureResource(WORD resource_id, IDirect3DTexture9 **texture)
 {
     const TgaHeader *tga = (const TgaHeader *)load_rcdata(resource_id);
     const BYTE *src = (const BYTE *)(tga + 1);
-    IDirect3DDevice8 *dev = g_engine->device;
+    IDirect3DDevice9 *dev = g_engine->device;
     D3DLOCKED_RECT rect;
     DWORD *row;
     int x, y;
 
     dev->lpVtbl->CreateTexture(dev, tga->width, tga->height, 1, 0, D3DFMT_A8R8G8B8,
-                               D3DPOOL_MANAGED, texture);
+                               D3DPOOL_MANAGED, texture, NULL);
     (*texture)->lpVtbl->LockRect(*texture, 0, &rect, NULL, 0);
     row = (DWORD *)rect.pBits;
     for (y = 0; y < tga->height; y++, row += rect.Pitch / 4)

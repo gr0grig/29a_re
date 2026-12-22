@@ -4,23 +4,21 @@
  * Plays the intro (29ADATA1.DAT), waits for a key and starts the file browser
  * (29ADATA2.DAT).  Any command line argument skips the intro.
  */
-#include "dos_compat.h"
+#include <windows.h>
+#include <stdlib.h>
+#include "../win32/port_files.h"
 
-/* Turbo Pascal 7 run-time library (System, Dos and Crt units), not reconstructed */
-extern int  tp_ParamCount(void);                              /* 1072:048d */
-extern void tp_Exec(const char *path, const char *cmdline);   /* 1068:0000 */
-extern char tp_ReadKey(void);                                 /* 1006:031a */
-extern void tp_Halt(int code);                                /* 1072:0116 */
-
-/* 1000:001b */
-int main(void)
+/*
+ * 1000:001b  The original executes 29ADATA1.DAT and 29ADATA2.DAT, two DOS programs; the ones of
+ * this build are called intro.exe and viewer.exe.  After the intro it takes the key that ended it
+ * out of the keyboard buffer, which has no counterpart here.
+ */
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE previous, LPSTR command_line, int show)
 {
-    /* the Pascal source has no SwapVectors() around these two calls */
-    if (tp_ParamCount() == 0) {
-        tp_Exec("29Adata1.dat", "");
-        tp_ReadKey();
-    }
-    tp_Exec("29Adata2.dat", "");
-    tp_Halt(0);
+    (void)instance; (void)previous; (void)command_line; (void)show;
+    port_enter_issue_folder();
+    if (__argc < 2)
+        port_run_program("intro.exe", "");
+    port_run_program("viewer.exe", "");
     return 0;
 }

@@ -39,9 +39,21 @@ void Window_Destroy(Window *w)
 /* 0040423a */
 HWND Window_Open(Window *w, const char *title, int width, int height)
 {
+    RECT work, r;
+    int h;
+
+    /* the largest multiple of a third of the picture that leaves some room on the desktop */
+    SystemParametersInfoA(SPI_GETWORKAREA, 0, &work, 0);
+    h = (work.bottom - work.top) * 3 / 4 / (height / 3) * (height / 3);
+    if (h < height)
+        h = height;
+    SetRect(&r, 0, 0, h * width / height, h);
+    AdjustWindowRect(&r, WS_OVERLAPPEDWINDOW, FALSE);
     return CreateWindowExA(0, w->class_name, title, WS_OVERLAPPEDWINDOW | WS_VISIBLE,
-                           100, 100, width, height,
-                           GetDesktopWindow(), NULL, GetModuleHandleA(NULL), NULL);
+                           work.left + (work.right - work.left - (r.right - r.left)) / 2,
+                           work.top + (work.bottom - work.top - (r.bottom - r.top)) / 2,
+                           r.right - r.left, r.bottom - r.top,
+                           NULL, NULL, GetModuleHandleA(NULL), NULL);
 }
 
 /* 00404276: handles at most one message */

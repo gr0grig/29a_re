@@ -72,16 +72,19 @@ static int cursor_pixel(int y, int x)
 
 static void read_mouse(void)
 {
-    union REGS r;
+    static int last_x = -1, last_y = -1;
+    int x, y;
 
-    r.x.ax = 0x0B;
-    int86(0x33, &r, &r);
-    mouse_active = r.x.cx != 0 || r.x.dx != 0;
-    mouse_x += (s16)r.x.cx;
-    mouse_y += (s16)r.x.dx;
-    r.x.ax = 3;
-    int86(0x33, &r, &r);
-    mouse_buttons = r.x.bx;
+    /* The original adds the motion counters of the driver (INT 33h/0Bh); here the pointer follows
+     * the one of Windows. */
+    dos_mouse_pixel(&x, &y, &mouse_buttons);
+    mouse_active = last_x >= 0 && (x != last_x || y != last_y);
+    if (mouse_active) {
+        mouse_x = x;
+        mouse_y = y;
+    }
+    last_x = x;
+    last_y = y;
     if (mouse_buttons)
         mouse_active = 1;
     if (mouse_x < 5)
@@ -100,6 +103,7 @@ void refresh_screen(void)
     int row, col, x, y, cell;
     u8 *glyph;
 
+    disable();                          /* the window must not show a half changed font */
     memcpy(screen_copy, MK_FP(screen_seg, 0), SCREEN_SIZE);
     if (mouse_present) {
         read_mouse();
@@ -122,4 +126,6 @@ void refresh_screen(void)
         load_font(1, FONT_HEIGHT, font_ptr[1]);
     }
     memcpy(MK_FP(real_screen_seg, 0), screen_copy, SCREEN_SIZE);
+    enable();
+    dos_idle();
 }

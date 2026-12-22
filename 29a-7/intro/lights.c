@@ -20,7 +20,7 @@ void Lights_Destroy(Lights *l)
 }
 
 /* 004026e6 */
-static int Lights_Set(Lights *l, int index, const D3DLIGHT8 *light, int mode)
+static int Lights_Set(Lights *l, int index, const D3DLIGHT9 *light, int mode)
 {
     if (l->device->lpVtbl->SetLight(l->device, index, light) != 0)
         return -1;
@@ -32,7 +32,7 @@ static int Lights_Set(Lights *l, int index, const D3DLIGHT8 *light, int mode)
 }
 
 /* 004026b4 */
-static int Lights_Add(Lights *l, const D3DLIGHT8 *light, int mode)
+static int Lights_Add(Lights *l, const D3DLIGHT9 *light, int mode)
 {
     int i;
 
@@ -45,8 +45,8 @@ static int Lights_Add(Lights *l, const D3DLIGHT8 *light, int mode)
 /* 0040253e */
 void Lights_Init(Lights *l)
 {
-    D3DMATERIAL8 material;
-    D3DLIGHT8 light;
+    D3DMATERIAL9 material;
+    D3DLIGHT9 light;
 
     l->device = Display_GetDevice(g_display);
 
@@ -90,7 +90,7 @@ void Lights_Init(Lights *l)
 
 /* Sends slot `index` to Direct3D with ambient and diffuse colour scaled by its intensity
  * (written out twice in the original). */
-static void Lights_Apply(Lights *l, int index, D3DLIGHT8 *light, float k)
+static void Lights_Apply(Lights *l, int index, D3DLIGHT9 *light, float k)
 {
     light->Ambient.r *= k;
     light->Ambient.g *= k;
@@ -105,7 +105,7 @@ static void Lights_Apply(Lights *l, int index, D3DLIGHT8 *light, float k)
 void Lights_Update(Lights *l)
 {
     LightSlot *s;
-    D3DLIGHT8 light;
+    D3DLIGHT9 light;
     int i;
 
     for (i = 0; i < MAX_LIGHTS; i++) {
