@@ -1,0 +1,26 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_READER   ICON "res/icon101.ico"
+IDI_ARTICLE  ICON "res/icon102.ico"
+IDI_FOLDER   ICON "res/icon103.ico"
+
+secret BITMAP "res/SECRET.bmp"
+
+IDM_UNUSED MENU
+BEGIN
+    POPUP "Options"
+    BEGIN
+        MENUITEM "Music OFF", 104
+    END
+END
+
+IDD_SECRET DIALOG 0, 0, 167, 44
+STYLE DS_MODALFRAME | DS_CENTER | WS_POPUP | WS_VISIBLE | WS_CAPTION | WS_SYSMENU
+CAPTION "Secret area"
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON "OK", IDOK, 110, 7, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 110, 23, 50, 14
+    EDITTEXT IDC_PASSWORD, 7, 16, 94, 12, ES_PASSWORD | ES_AUTOHSCROLL
+END

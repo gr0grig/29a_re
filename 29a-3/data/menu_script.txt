@@ -1,0 +1,138 @@
+; *** 29A PRIVATE FILE ***
+; *** FOR INTERNAL USE ONLY/DO NOT EDIT ***
+
+; *** menuitem postfixes: ***
+;
+;   highlight option
+;     T=text
+;     X=syntax highlighting (asm)
+;   font type
+;     E=english
+;     R=russian
+;     1,2,3,4=additional font(s)
+;   other featues (CAsE sEnSiTiVe)
+;     i=palette #1
+;     j=palette #2
+;     k=palette #3
+;     l=palette #4
+;     a=aboutbox
+;     x=exit
+;     c=changeviewer
+
+; max. 10 horizontal entries
+; max. 20 vertical entries
+
+mainmenu
+ {
+   ~Editorial
+      {
+	~Introduction|TE
+	~News|TE
+	~Membership|TE
+	~Distribution|TE
+	~Our greetings|TE
+	~Policies and goals|TE
+	~Secret area|TE
+	~About the viewer|TE
+	Mis~ter Sandman's resignation|TE
+	~Rajaat's resignation|TE
+	-
+	Color set #~1|i
+	Color set #~2|j
+	Color set #~3|k
+	Color set #~4|l
+      }
+   ~Articles
+      {
+	~Archive32|XE
+	~Billy Belceb£ virus writing guide|TE
+	~Win32 PE infection tutorial|TE
+	Pass to ~Ring-0 with C/C++|TE
+	Hooking ~VxDCall|TE
+	How to get the Windoze ~directory|TE
+	~Cross infection part I|TE
+	Cross ~infection part II|TE
+	~Heuristics for antivirus/archiving|TE
+	Poly~morphism|TE
+	Preserving ~Novell Netware compatibility|TE
+	~TbScan32 decryptor|TE
+	Nick ~Fitzgerald|TE
+	Antivirus ~pathetism|TE
+	~JQwertys compression/encryption engine|TE
+	TbMem e~xploit|TE
+      }
+   ~Utilities
+      {
+	$~UPD v2.2|XR
+	~Error Correction Code (ECC)|TE
+	~Adinf/AVP Inspector CRC|TE
+	A~VP Add-on|TR
+	AV~PX v1.01|XR
+	A~ZCME v0.04|TR
+	AZ~CME32 v0.04|TR
+	~STRC v1.0|XE
+	~JQCODING v1.0|XE
+	~Tiny engines|TE
+	AP~ME v1.04b|TE
+	~RDAE v1.0|TE
+      }
+   ~Windows
+      {
+	Win.~Bonk|XE
+	~Next Step|XE
+	Win95.~K32|XE
+	Win95.~Z0mbie-II|XE
+	Win95.~Marburg|TE
+	Win95.~HPS|TE
+	Win95.Bonk~32|XE
+	Win95.~Inca|XE
+	Win95.~Sexy|XE
+	Win95.~Yabram|TE
+	Win32.~Apparition|TR
+	Win32.B~orges|XE
+	Win32.~REDemption|TE
+	~VxD infector|XE
+      }
+   ~Viruses
+      {
+	~Califax|TE
+	~RISC_OS.Simple|XE
+	~Nutcracker.7458|XE
+	~Kuarahy v1.1|TE
+	~Idea.6126|XE
+	~Dark Thoughts v1.20|XE
+	~La Diosa|XE
+	~Widowmaker v1.02|XE
+	~Soulfly|XE
+	Cand~yman v1.01|XE
+	~Messev|XE
+	~Gwar v1.10|XE
+	Squa~tter v1.2|XE
+	Cla~udia.8772|XE
+	~Pusher.374|TE
+      }
+   ~Viruses
+      {
+	007~JB v1.01.2b|XR
+	~FIRE v1.00b|XR
+	~M1 [i286]|XR
+	~PGPMorph family|XR
+	~Zombie.667|TX
+	Fi~ck Nitzgerald|TE
+	~Weird Al|XE
+	~DSA2|XE
+	~Shiver|TE
+	Strange Da~ys|TE
+	~Numbless|TE
+	~Ancev|XE
+	Nutme~g2|XE
+	~Ithaqua|XE
+	~Tiny viruses|TE
+	Ida.~1490|TE
+      }
+   ~Exit
+      {
+	E~xit|x
+	~About|a
+      }
+ }

@@ -1,0 +1,11 @@
+// intro.rc - resources of the 29A #7 intro (the files are extracted by analysis/scripts/intro7_data.py)
+#include "resource.h"
+
+LANGUAGE 9, 1
+
+IDR_TEX_SCENE   10  "data/scene.tga"
+IDR_TEX_FLARE   10  "data/flare.tga"
+IDR_MODEL_1     10  "data/scene1.ms3d"
+IDR_MODEL_2     10  "data/scene2.ms3d"
+IDR_TEX_TITLES  10  "data/titles.tga"
+IDR_SONG        10  "data/song.xm"

@@ -1,0 +1,14 @@
+#include "resource.h"
+
+IDI_READER   ICON "res/icon101.ico"
+IDI_FOLDER   ICON "res/icon103.ico"
+IDI_ARTICLE  ICON "res/icon104.ico"
+
+IDM_ARTICLE MENU
+BEGIN
+    POPUP "File"
+    BEGIN
+        MENUITEM "Read",        ID_READ
+        MENUITEM "Open folder", ID_OPEN_FOLDER
+    END
+END

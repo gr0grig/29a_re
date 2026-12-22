@@ -1,0 +1,18 @@
+#include <windows.h>
+#include "resource.h"
+
+IDI_READER       ICON "res/icon101.ico"
+IDI_ARTICLE      ICON "res/icon102.ico"
+IDI_FOLDER       ICON "res/icon103.ico"
+IDI_SECRET_AREA  ICON "res/icon106.ico"
+IDI_PASSWORD     ICON "res/icon107.ico"
+
+IDD_SECRET DIALOG 0, 0, 186, 46
+STYLE DS_MODALFRAME | WS_POPUP | WS_CAPTION | WS_SYSMENU
+CAPTION "Secret..."
+FONT 8, "MS Sans Serif"
+BEGIN
+    DEFPUSHBUTTON "OK", IDOK, 129, 7, 50, 14
+    PUSHBUTTON "Cancel", IDCANCEL, 129, 24, 50, 14
+    EDITTEXT IDC_PASSWORD, 19, 16, 92, 12, ES_PASSWORD | ES_AUTOHSCROLL
+END
