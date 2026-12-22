@@ -4,7 +4,7 @@
 #                                                                  (libsdl2-dev, libfreetype-dev)
 #   make web                build/web/index.html                   needs Emscripten (emcc in the PATH)
 #   make linux ISSUE=29a-2  one issue only
-#   make serve              shows build/web at http://localhost:8029/
+#   make serve              shows build/web at http://localhost:8029/ (not needed: index.html opens from the disk too)
 #
 # MAGAZINE is the folder that holds 29a-1, 29a-2 ...; the web version takes copies of their files.
 # FONTS is the font folder of a Windows: the readers use its Tahoma, Lucida Console, MS Sans Serif and System.
@@ -23,7 +23,7 @@ FT_C     := -sUSE_FREETYPE=1
 FT_L     := -sUSE_FREETYPE=1
 LDFLAGS  := -sUSE_SDL=2 -sASYNCIFY -sASYNCIFY_STACK_SIZE=65536 -sSTACK_SIZE=1MB -sALLOW_MEMORY_GROWTH \
             -sINITIAL_MEMORY=64MB -sEXIT_RUNTIME=1 -sFORCE_FILESYSTEM -sENVIRONMENT=web \
-            -sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency -sINCOMING_MODULE_JS_API=canvas,thisProgram,arguments,print,printErr,onExit,onAbort,locateFile,preRun
+            -sEXPORTED_RUNTIME_METHODS=FS,addRunDependency,removeRunDependency -sINCOMING_MODULE_JS_API=canvas,thisProgram,arguments,print,printErr,onExit,onAbort,wasmBinary,preRun
 OPT      ?= -O2
 else
 EXT      :=
@@ -73,10 +73,10 @@ endef
 define program
 PROGRAMS += $(OUT)/$(1)/$(2)$(EXT)
 $(foreach s,$(3),$(call compile,$(1),$(2),$(s),$(4)))
-$(OUT)/$(1)/$(2)$(EXT): $(foreach s,$(3),$(call obj,$(1),$(2),$(s)))
+$(OUT)/$(1)/$(2)$(EXT): $(foreach s,$(3),$(call obj,$(1),$(2),$(s))) Makefile
 	@mkdir -p $$(@D)
 	@echo "  $$@"
-	@$(CC) $(OPT) $(EXTRA) -o $$@ $$^ $(LDFLAGS) $(5)
+	@$(CC) $(OPT) $(EXTRA) -o $$@ $$(filter-out Makefile,$$^) $(LDFLAGS) $(5)
 
 endef
 add = $(if $(filter $(1),$(ISSUE)),$(eval $(call program,$(1),$(2),$(strip $(3)),$(4),$(5))))
@@ -148,16 +148,19 @@ $(FONTS)/%:
 programs: $(PROGRAMS) $(FONT_FILES)
 
 # ---- browser ----
-WEB_PAGES := $(OUT)/index.html $(OUT)/run.html $(OUT)/fonts.bin $(foreach i,$(ISSUE),$(OUT)/$(i)/data.bin)
+WEB_PAGES := $(OUT)/index.html $(OUT)/run.html $(OUT)/fonts.js $(foreach i,$(ISSUE),$(OUT)/$(i)/data.js) \
+             $(PROGRAMS:.js=.wasm.js)
 pages: $(WEB_PAGES)
 $(OUT)/%.html: posix/web/%.html
 	@mkdir -p $(@D)
 	@cp $< $@
-$(OUT)/fonts.bin: $(FONT_FILES) posix/web/pack.py
+$(OUT)/fonts.js: $(FONT_FILES) posix/web/pack.py
 	@$(PYTHON) posix/web/pack.py $@ /fonts $(FONT_FILES)
-$(OUT)/%/data.bin: posix/web/pack.py
+$(OUT)/%/data.js: posix/web/pack.py
 	@echo "  $@"
 	@$(PYTHON) posix/web/pack.py $@ /$* $(MAGAZINE)/$*
+$(OUT)/%.wasm.js: $(OUT)/%.js posix/web/pack.py
+	@$(PYTHON) posix/web/pack.py $@ - $(OUT)/$*.wasm
 serve:
 	@echo "http://localhost:8029/"
 	@$(PYTHON) -m http.server 8029 --bind 127.0.0.1 --directory build/web
